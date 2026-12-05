@@ -72,7 +72,7 @@ brew install thecoderacer/tap/cargoman-cli
 | `⌘ S` | Save current request |
 | `⌘ W` | Close active tab |
 | `⌘ L` | Focus URL bar (paste a cURL command) |
-| `⌘ F` / `⌘ K` | Search collections & history |
+| `⌘ F` | Search collections & history |
 | `⌘ E` | Switch environment |
 | `⌘ ⇧ E` | Manage environments & variables |
 | `⌘ ⇧ F` | Format / prettify JSON body |

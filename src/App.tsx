@@ -256,7 +256,6 @@ export default function App() {
         } else if (key === "k") {
           e.preventDefault();
           startChord();
-          focusSearchInput();
         } else if (key === "f") {
           e.preventDefault();
           focusSearchInput();

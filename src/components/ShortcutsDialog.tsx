@@ -23,6 +23,7 @@ const CATEGORIES = [
   "Requests & Tabs",
   "Navigation & Environments",
   "Editing & View",
+  "Split Panes",
 ];
 
 const SHORTCUTS: ShortcutDef[] = [
@@ -36,7 +37,7 @@ const SHORTCUTS: ShortcutDef[] = [
   {
     action: "Search Collections & History",
     category: "Navigation & Environments",
-    chords: [["⌘", "F"], ["⌘", "K"]],
+    chords: [["⌘", "F"]],
   },
   { action: "Switch Environment", category: "Navigation & Environments", chords: [["⌘", "E"]] },
   {
@@ -59,6 +60,11 @@ const SHORTCUTS: ShortcutDef[] = [
   },
   { action: "Generate Code Snippet", category: "Editing & View", chords: [["⌘", "⇧", "C"]] },
   { action: "Open Keyboard Shortcuts Help", category: "Editing & View", chords: [["⌘", "/"]] },
+  // Split Panes
+  { action: "Split Editor Right", category: "Split Panes", chords: [["⌘", "K", "→"]] },
+  { action: "Split Editor Left", category: "Split Panes", chords: [["⌘", "K", "←"]] },
+  { action: "Split Editor Up", category: "Split Panes", chords: [["⌘", "K", "↑"]] },
+  { action: "Split Editor Down", category: "Split Panes", chords: [["⌘", "K", "↓"]] },
 ];
 
 export function ShortcutsDialog() {
@@ -78,7 +84,7 @@ export function ShortcutsDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-[640px] overflow-hidden px-6 py-5">
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
         </DialogHeader>
@@ -137,7 +143,7 @@ export function ShortcutsDialog() {
           </div>
         </ScrollArea>
 
-        <div className="flex w-full items-center justify-between gap-4 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+        <div className="-mx-6 -mb-5 flex w-full items-center justify-between gap-4 border-t border-border px-6 py-3 text-xs text-muted-foreground">
           <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             <span className="flex items-center gap-1.5 font-mono text-[11px]">
               <Code className="h-3.5 w-3.5" />
