@@ -3,17 +3,21 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { uid } from "@/lib/format";
+import { segmentVariables } from "@/lib/variables";
 import type { KeyValue } from "@/lib/types";
+import { HighlightedInput } from "./HighlightedInput";
 
 export function KeyValueEditor({
   items,
   onChange,
+  vars,
   keyPlaceholder = "Key",
   valuePlaceholder = "Value",
   addLabel = "Add row",
 }: {
   items: KeyValue[];
   onChange: (items: KeyValue[]) => void;
+  vars?: Record<string, string>;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
   addLabel?: string;
@@ -45,12 +49,23 @@ export function KeyValueEditor({
             placeholder={keyPlaceholder}
             className="h-7 bg-elevated font-mono text-xs"
           />
-          <Input
-            value={kv.value}
-            onChange={(e) => update(kv.id, { value: e.target.value })}
-            placeholder={valuePlaceholder}
-            className="h-7 bg-elevated font-mono text-xs"
-          />
+          {vars ? (
+            <HighlightedInput
+              value={kv.value}
+              onChange={(v) => update(kv.id, { value: v })}
+              segments={segmentVariables(kv.value, vars)}
+              placeholder={valuePlaceholder}
+              className="h-7 rounded-md border border-input bg-elevated focus-within:border-primary"
+              textClassName="px-3 py-1 font-mono text-xs"
+            />
+          ) : (
+            <Input
+              value={kv.value}
+              onChange={(e) => update(kv.id, { value: e.target.value })}
+              placeholder={valuePlaceholder}
+              className="h-7 bg-elevated font-mono text-xs"
+            />
+          )}
           <Button
             variant="ghost"
             size="icon"

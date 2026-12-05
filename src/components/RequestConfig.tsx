@@ -11,13 +11,14 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
+import { useVariables } from "@/lib/useVariables";
 import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
 import { JsonEditor } from "./JsonEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
 import { LayoutToggle } from "./LayoutToggle";
 
-function BodyEditor() {
+function BodyEditor({ vars }: { vars: Record<string, string> }) {
   const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
   const updateActive = useTabs((s) => s.updateActive);
   if (!draft) return null;
@@ -46,6 +47,7 @@ function BodyEditor() {
               value={body.raw}
               onChange={(v) => updateActive({ body: { ...body, raw: v } })}
               editable
+              vars={vars}
             />
           </div>
           <Button
@@ -70,6 +72,7 @@ function BodyEditor() {
         <KeyValueEditor
           items={body.form_fields}
           onChange={(items) => updateActive({ body: { ...body, form_fields: items } })}
+          vars={vars}
           keyPlaceholder="Key"
           valuePlaceholder="Value"
           addLabel="Add field"
@@ -115,6 +118,7 @@ function RequestAuthEditor() {
 export function RequestConfig() {
   const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
   const updateActive = useTabs((s) => s.updateActive);
+  const vars = useVariables();
   if (!draft) return null;
 
   return (
@@ -147,6 +151,7 @@ export function RequestConfig() {
             <KeyValueEditor
               items={draft.queryParams}
               onChange={(items) => updateActive({ queryParams: items })}
+              vars={vars}
               keyPlaceholder="Parameter"
               valuePlaceholder="Value"
               addLabel="Add parameter"
@@ -162,6 +167,7 @@ export function RequestConfig() {
             <KeyValueEditor
               items={draft.headers}
               onChange={(items) => updateActive({ headers: items })}
+              vars={vars}
               keyPlaceholder="Header"
               valuePlaceholder="Value"
               addLabel="Add header"
@@ -174,7 +180,7 @@ export function RequestConfig() {
           className="mt-0 flex-1 min-h-0 overflow-hidden data-[state=inactive]:hidden"
         >
           <div className="h-full overflow-y-auto p-2">
-            <BodyEditor />
+            <BodyEditor vars={vars} />
           </div>
         </TabsContent>
 
