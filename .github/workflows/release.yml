@@ -103,20 +103,19 @@ jobs:
           echo "dmg_sha256=$(sha256sum "$DMG" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "cli_sha256=$(sha256sum assets/cargoman-cli-macos-arm64.tar.gz | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout homebrew-tap
-        if: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
-        uses: actions/checkout@v4
-        with:
-          repository: thecoderacer/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          path: tap
-
-      - name: Update Cask & Formula
-        if: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
-        working-directory: tap
+      - name: Publish to Homebrew Tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          mkdir -p Casks Formula
-          cat > Casks/cargoman.rb <<'EOF'
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not configured — skipping Homebrew tap publish."
+            exit 0
+          fi
+
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/thecoderacer/homebrew-tap.git" tap
+
+          mkdir -p tap/Casks tap/Formula
+          cat > tap/Casks/cargoman.rb <<'EOF'
           cask "cargoman" do
             version "VERSION_PLACEHOLDER"
             sha256 "DMG_SHA_PLACEHOLDER"
@@ -136,7 +135,7 @@ jobs:
           end
           EOF
 
-          cat > Formula/cargoman-cli.rb <<'EOF'
+          cat > tap/Formula/cargoman-cli.rb <<'EOF'
           class CargomanCli < Formula
             desc "Fast, standalone Rust CLI companion for running Cargoman API collections"
             homepage "https://github.com/thecoderacer/cargoman"
@@ -160,19 +159,16 @@ jobs:
             -e "s/VERSION_PLACEHOLDER/${{ steps.version.outputs.version }}/g" \
             -e "s/DMG_SHA_PLACEHOLDER/${{ steps.sha.outputs.dmg_sha256 }}/g" \
             -e "s/DMG_FILENAME_PLACEHOLDER/${{ steps.sha.outputs.dmg_filename }}/g" \
-            Casks/cargoman.rb
+            tap/Casks/cargoman.rb
           sed -i.bak \
             -e "s/VERSION_PLACEHOLDER/${{ steps.version.outputs.version }}/g" \
             -e "s/CLI_SHA_PLACEHOLDER/${{ steps.sha.outputs.cli_sha256 }}/g" \
-            Formula/cargoman-cli.rb
-          rm -f Casks/cargoman.rb.bak Formula/cargoman-cli.rb.bak
+            tap/Formula/cargoman-cli.rb
+          rm -f tap/Casks/cargoman.rb.bak tap/Formula/cargoman-cli.rb.bak
 
+          cd tap
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Casks/cargoman.rb Formula/cargoman-cli.rb
           git commit -m "chore(brew): update cargoman & cargoman-cli to v${{ steps.version.outputs.version }}" || echo "No changes to commit"
           git push
-
-      - name: Skip Homebrew publish (no token)
-        if: ${{ secrets.HOMEBREW_TAP_TOKEN == '' }}
-        run: echo "::warning::HOMEBREW_TAP_TOKEN is not configured — skipping Homebrew tap publish."
