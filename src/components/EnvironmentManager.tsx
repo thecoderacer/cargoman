@@ -126,38 +126,38 @@ export function EnvironmentManager({
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 opacity-0 group-hover:opacity-100"
+            className="h-6 w-6 shrink-0"
             title="Rename"
             onClick={(ev) => {
               ev.stopPropagation();
               startRename(e.id);
             }}
           >
-            <Pencil className="h-3 w-3 text-muted-foreground" />
+            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 opacity-0 group-hover:opacity-100"
+            className="h-6 w-6 shrink-0"
             title="Duplicate"
             onClick={(ev) => {
               ev.stopPropagation();
               duplicateEnvironment(e.id);
             }}
           >
-            <Copy className="h-3 w-3 text-muted-foreground" />
+            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 opacity-0 group-hover:opacity-100"
+            className="h-6 w-6 shrink-0"
             title="Delete"
             onClick={(ev) => {
               ev.stopPropagation();
               setDeleteTarget(e);
             }}
           >
-            <Trash2 className="h-3 w-3 text-muted-foreground" />
+            <Trash2 className="h-3.5 w-3.5 text-destructive" />
           </Button>
         </>
       )}
