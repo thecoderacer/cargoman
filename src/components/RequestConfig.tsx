@@ -15,6 +15,7 @@ import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
 import { JsonEditor } from "./JsonEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
+import { LayoutToggle } from "./LayoutToggle";
 
 function BodyEditor() {
   const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
@@ -119,20 +120,23 @@ export function RequestConfig() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <Tabs defaultValue="params" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-3 pr-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2.5 pr-4">
           <TabsList className="h-8">
             <TabsTrigger value="params">Params</TabsTrigger>
             <TabsTrigger value="headers">Headers</TabsTrigger>
             <TabsTrigger value="body">Body</TabsTrigger>
             <TabsTrigger value="auth">Auth</TabsTrigger>
           </TabsList>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Verify SSL
-            <Switch
-              checked={draft.verifySsl}
-              onCheckedChange={(c) => updateActive({ verifySsl: c })}
-            />
-          </label>
+          <div className="flex items-center gap-3">
+            <LayoutToggle />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Verify SSL
+              <Switch
+                checked={draft.verifySsl}
+                onCheckedChange={(c) => updateActive({ verifySsl: c })}
+              />
+            </label>
+          </div>
         </div>
 
         <TabsContent

@@ -679,7 +679,7 @@ export function CollectionTree({ search }: { search: string }) {
                   <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
                 </ContextMenuItem>
                 <ContextMenuSub>
-                  <ContextMenuSubTrigger className="w-full whitespace-nowrap">
+                  <ContextMenuSubTrigger className="w-full gap-2 whitespace-nowrap">
                     <Download className="mr-2 h-3.5 w-3.5" /> Export
                   </ContextMenuSubTrigger>
                   <ContextMenuSubContent className="min-w-[190px]">

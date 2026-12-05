@@ -28,6 +28,7 @@ import { useTabs } from "@/store/tabs";
 import { useTheme } from "@/store/theme";
 import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
+import { useLayout } from "@/store/layout";
 import { useUpdater } from "@/store/updater";
 import type { RequestDraft } from "@/store/tabs";
 import { api } from "@/lib/tauri";
@@ -117,6 +118,9 @@ export default function App() {
   const [saveOpen, setSaveOpen] = useState(false);
   const activeDraft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
   const hasTabs = useTabs((s) => s.tabs.length > 0);
+  const paneLayout = useLayout((s) => s.paneLayout);
+  const panesHorizontal = paneLayout !== "top-bottom";
+  const requestFirst = paneLayout !== "right-left";
 
   useEffect(() => {
     useData
@@ -332,14 +336,47 @@ export default function App() {
                     )}
                     <UrlBar onSend={send} />
                     <div className="flex min-h-0 flex-1">
-                      <ResizablePanelGroup direction="vertical" className="h-full w-full">
-                        <ResizablePanel defaultSize={55} minSize={25} className="flex flex-col overflow-hidden">
-                          <RequestConfig />
-                        </ResizablePanel>
-                        <ResizableHandle className="h-px bg-border" />
-                        <ResizablePanel defaultSize={45} minSize={20}>
-                          <ResponseViewer />
-                        </ResizablePanel>
+                      <ResizablePanelGroup
+                        direction={panesHorizontal ? "horizontal" : "vertical"}
+                        className="h-full w-full"
+                      >
+                        {requestFirst ? (
+                          <>
+                            <ResizablePanel
+                              key="request"
+                              defaultSize={55}
+                              minSize={25}
+                              className="flex flex-col overflow-hidden"
+                            >
+                              <RequestConfig />
+                            </ResizablePanel>
+                            <ResizableHandle
+                              orientation={panesHorizontal ? "vertical" : "horizontal"}
+                              className={panesHorizontal ? "w-px bg-border" : "h-px bg-border"}
+                            />
+                            <ResizablePanel key="response" defaultSize={45} minSize={20}>
+                              <ResponseViewer />
+                            </ResizablePanel>
+                          </>
+                        ) : (
+                          <>
+                            <ResizablePanel key="response" defaultSize={45} minSize={20}>
+                              <ResponseViewer />
+                            </ResizablePanel>
+                            <ResizableHandle
+                              orientation={panesHorizontal ? "vertical" : "horizontal"}
+                              className={panesHorizontal ? "w-px bg-border" : "h-px bg-border"}
+                            />
+                            <ResizablePanel
+                              key="request"
+                              defaultSize={55}
+                              minSize={25}
+                              className="flex flex-col overflow-hidden"
+                            >
+                              <RequestConfig />
+                            </ResizablePanel>
+                          </>
+                        )}
                       </ResizablePanelGroup>
                     </div>
                   </>
