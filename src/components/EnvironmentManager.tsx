@@ -98,7 +98,7 @@ export function EnvironmentManager({
       key={e.id}
       title={e.name}
       className={cn(
-        "group flex cursor-pointer items-center gap-1.5 rounded px-2 py-1.5 text-xs hover:bg-elevated",
+        "group/env relative flex w-full max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs hover:bg-elevated",
         selectedId === e.id && "bg-elevated",
       )}
       onClick={() => setSelectedId(e.id)}
@@ -112,13 +112,13 @@ export function EnvironmentManager({
       />
       {e.is_global && <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
       {e.is_global ? (
-        <span className="min-w-0 flex-1 truncate">{e.name}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{e.name}</span>
       ) : (
         <InlineEditableText
           ref={renameRef(e.id)}
           value={e.name}
           onCommit={(v) => renameEnvironment(e.id, v)}
-          className="min-w-0 flex-1 truncate"
+          className="min-w-0 flex-1 truncate text-left"
         />
       )}
       {!e.is_global && (
@@ -126,7 +126,7 @@ export function EnvironmentManager({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
             title="Rename"
             onClick={(ev) => {
               ev.stopPropagation();
@@ -138,7 +138,7 @@ export function EnvironmentManager({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
             title="Duplicate"
             onClick={(ev) => {
               ev.stopPropagation();
@@ -150,7 +150,7 @@ export function EnvironmentManager({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
             title="Delete"
             onClick={(ev) => {
               ev.stopPropagation();
