@@ -153,7 +153,7 @@ export function ShortcutsDialog() {
               In Rust We Trust
             </span>
             <span className="whitespace-nowrap rounded bg-muted px-2 py-0.5 font-mono text-[11px]">
-              v0.2.1-alpha
+              v0.3.0-alpha
             </span>
             <span aria-hidden>·</span>
             <a
