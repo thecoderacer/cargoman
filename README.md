@@ -89,14 +89,14 @@ brew install thecoderacer/tap/cargoman-cli
 ```bash
 cargoman-cli --version          # cargoman-cli 0.1.1-alpha — In Rust We Trust.
 cargoman-cli list               # list collections & environments in the local DB
-cargoman-cli run "MileApp"      # run a collection by name (or ID)
+cargoman-cli run "Your Collection"      # run a collection by name (or ID)
 cargoman-cli run collection.json # …or from a Postman .json file
 ```
 
 ### Options
 
 ```bash
-cargoman-cli run "MileApp" \
+cargoman-cli run "Your Collection" \
   --env "Production"        # environment by name, or an env .json path
   --folder "Tasks"          # only requests inside a matching folder
   --bail                    # stop on the first HTTP error (>= 400) or network failure
