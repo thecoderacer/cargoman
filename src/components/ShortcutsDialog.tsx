@@ -78,7 +78,7 @@ export function ShortcutsDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
         </DialogHeader>
@@ -137,27 +137,30 @@ export function ShortcutsDialog() {
           </div>
         </ScrollArea>
 
-        <div className="flex items-center justify-between border-t border-border px-5 py-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-            <Code className="h-3.5 w-3.5" />
-            In Rust We Trust
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+        <div className="flex w-full items-center justify-between gap-4 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+          <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span className="flex items-center gap-1.5 font-mono text-[11px]">
+              <Code className="h-3.5 w-3.5" />
+              In Rust We Trust
+            </span>
+            <span className="whitespace-nowrap rounded bg-muted px-2 py-0.5 font-mono text-[11px]">
               v0.2.0-alpha
             </span>
+            <span aria-hidden>·</span>
+            <a
+              href="https://github.com/thecoderacer/"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternal("https://github.com/thecoderacer/");
+              }}
+              className="whitespace-nowrap underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Built by @thecoderacer
+            </a>
           </span>
-          <a
-            href="https://github.com/thecoderacer/"
-            onClick={(e) => {
-              e.preventDefault();
-              openExternal("https://github.com/thecoderacer/");
-            }}
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Built by @thecoderacer
-          </a>
           <button
             onClick={() => openExternal("https://ko-fi.com/thecoderacer")}
-            className="flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-background px-2.5 py-1 font-medium transition-colors hover:bg-muted hover:text-foreground"
           >
             <Coffee className="h-3 w-3" /> Support on Ko-fi
           </button>
