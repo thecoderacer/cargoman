@@ -226,3 +226,13 @@ export interface ImportSummary {
   requests_count: number;
   variables_count: number;
 }
+
+export type TrashItemType = "collection" | "folder" | "request";
+
+export interface TrashEntry {
+  id: string;
+  item_type: TrashItemType;
+  name: string;
+  parent_path: string;
+  deleted_at: string;
+}

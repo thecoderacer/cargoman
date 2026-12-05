@@ -1,6 +1,8 @@
-use crate::models::{Collection, Environment, Folder, HistoryEntry, RequestItem};
-use chrono::Utc;
+use crate::models::{Collection, Environment, Folder, HistoryEntry, RequestItem, TrashEntry};
+use chrono::{Duration, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::Path;
 use uuid::Uuid;
 
@@ -50,6 +52,14 @@ CREATE TABLE IF NOT EXISTS history (
     request_snapshot_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS trash (
+    id TEXT PRIMARY KEY,
+    item_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    parent_path TEXT NOT NULL DEFAULT '',
+    deleted_at TEXT NOT NULL,
+    payload_json TEXT NOT NULL
+);
 "#;
 
 fn now() -> String {
@@ -71,11 +81,25 @@ fn migrate(conn: &Connection) -> Result<(), rusqlite::Error> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version < 1 {
         conn.execute_batch(SCHEMA)?;
-        conn.execute_batch("PRAGMA user_version = 2;")?;
-    } else if version < 2 {
-        conn.execute_batch("ALTER TABLE collections ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';")?;
-        conn.execute_batch("ALTER TABLE folders ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';")?;
-        conn.execute_batch("PRAGMA user_version = 2;")?;
+        conn.execute_batch("PRAGMA user_version = 3;")?;
+    } else {
+        if version < 2 {
+            conn.execute_batch("ALTER TABLE collections ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';")?;
+            conn.execute_batch("ALTER TABLE folders ADD COLUMN auth_json TEXT NOT NULL DEFAULT '{}';")?;
+        }
+        if version < 3 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS trash (\
+                    id TEXT PRIMARY KEY, \
+                    item_type TEXT NOT NULL, \
+                    name TEXT NOT NULL, \
+                    parent_path TEXT NOT NULL DEFAULT '', \
+                    deleted_at TEXT NOT NULL, \
+                    payload_json TEXT NOT NULL \
+                );",
+            )?;
+        }
+        conn.execute_batch("PRAGMA user_version = 3;")?;
     }
     Ok(())
 }
@@ -697,5 +721,330 @@ pub fn clear_history(conn: &Connection) -> Result<(), rusqlite::Error> {
 
 pub fn delete_history(conn: &Connection, id: &str) -> Result<(), rusqlite::Error> {
     conn.execute("DELETE FROM history WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Trash (soft delete)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize)]
+struct TrashPayload {
+    #[serde(default)]
+    collection: Option<Collection>,
+    #[serde(default)]
+    folders: Vec<Folder>,
+    #[serde(default)]
+    requests: Vec<RequestItem>,
+}
+
+fn require<T>(opt: Option<T>) -> Result<T, rusqlite::Error> {
+    opt.ok_or(rusqlite::Error::QueryReturnedNoRows)
+}
+
+fn collection_name(conn: &Connection, id: &str) -> String {
+    get_collection(conn, id)
+        .ok()
+        .flatten()
+        .map(|c| c.name)
+        .unwrap_or_else(|| "Deleted collection".to_string())
+}
+
+fn folder_ancestor_names(conn: &Connection, start: Option<&str>) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut cur = start.map(|s| s.to_string());
+    let mut seen = HashSet::new();
+    while let Some(fid) = cur {
+        if !seen.insert(fid.clone()) {
+            break;
+        }
+        match get_folder(conn, &fid) {
+            Ok(Some(f)) => {
+                names.push(f.name);
+                cur = f.parent_folder_id.clone();
+            }
+            _ => break,
+        }
+    }
+    names.reverse();
+    names
+}
+
+fn build_parent_path(conn: &Connection, collection_id: &str, start_folder: Option<&str>) -> String {
+    let mut parts = vec![collection_name(conn, collection_id)];
+    parts.extend(folder_ancestor_names(conn, start_folder));
+    parts
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+fn insert_trash(
+    conn: &Connection,
+    item_type: &str,
+    name: &str,
+    parent_path: &str,
+    payload: &TrashPayload,
+) -> Result<TrashEntry, rusqlite::Error> {
+    let entry = TrashEntry {
+        id: id(),
+        item_type: item_type.to_string(),
+        name: name.to_string(),
+        parent_path: parent_path.to_string(),
+        deleted_at: now(),
+    };
+    let payload_json = serde_json::to_string(payload).unwrap_or_else(|_| "{}".to_string());
+    conn.execute(
+        "INSERT INTO trash (id, item_type, name, parent_path, deleted_at, payload_json) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            entry.id,
+            entry.item_type,
+            entry.name,
+            entry.parent_path,
+            entry.deleted_at,
+            payload_json
+        ],
+    )?;
+    Ok(entry)
+}
+
+pub fn move_collection_to_trash(
+    conn: &Connection,
+    id: &str,
+) -> Result<TrashEntry, rusqlite::Error> {
+    let tx = conn.unchecked_transaction()?;
+    let coll = require(get_collection(&tx, id)?)?;
+    let folders = list_folders(&tx, id)?;
+    let requests = list_requests(&tx, id)?;
+    let payload = TrashPayload {
+        collection: Some(coll.clone()),
+        folders,
+        requests,
+    };
+    let entry = insert_trash(&tx, "collection", &coll.name, "", &payload)?;
+    delete_collection(&tx, id)?;
+    tx.commit()?;
+    Ok(entry)
+}
+
+fn collect_folder_subtree(
+    conn: &Connection,
+    root_id: &str,
+) -> Result<(Vec<Folder>, Vec<RequestItem>), rusqlite::Error> {
+    let root = require(get_folder(conn, root_id)?)?;
+    let collection_id = root.collection_id.clone();
+    let all_folders = list_folders(conn, &collection_id)?;
+    let all_requests = list_requests(conn, &collection_id)?;
+
+    let mut subtree: HashSet<String> = HashSet::new();
+    subtree.insert(root_id.to_string());
+    loop {
+        let mut changed = false;
+        for f in &all_folders {
+            if !subtree.contains(&f.id) {
+                if let Some(p) = &f.parent_folder_id {
+                    if subtree.contains(p) {
+                        subtree.insert(f.id.clone());
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let folders = all_folders
+        .into_iter()
+        .filter(|f| subtree.contains(&f.id))
+        .collect();
+    let requests = all_requests
+        .into_iter()
+        .filter(|r| r.folder_id.as_ref().map_or(false, |fid| subtree.contains(fid)))
+        .collect();
+    Ok((folders, requests))
+}
+
+pub fn move_folder_to_trash(
+    conn: &Connection,
+    id: &str,
+) -> Result<TrashEntry, rusqlite::Error> {
+    let tx = conn.unchecked_transaction()?;
+    let folder = require(get_folder(&tx, id)?)?;
+    let parent_path =
+        build_parent_path(&tx, &folder.collection_id, folder.parent_folder_id.as_deref());
+    let (folders, requests) = collect_folder_subtree(&tx, id)?;
+    let payload = TrashPayload {
+        collection: None,
+        folders,
+        requests,
+    };
+    let entry = insert_trash(&tx, "folder", &folder.name, &parent_path, &payload)?;
+    delete_folder(&tx, id)?;
+    tx.commit()?;
+    Ok(entry)
+}
+
+pub fn move_request_to_trash(
+    conn: &Connection,
+    id: &str,
+) -> Result<TrashEntry, rusqlite::Error> {
+    let tx = conn.unchecked_transaction()?;
+    let req = require(get_request(&tx, id)?)?;
+    let parent_path = build_parent_path(&tx, &req.collection_id, req.folder_id.as_deref());
+    let payload = TrashPayload {
+        collection: None,
+        folders: Vec::new(),
+        requests: vec![req.clone()],
+    };
+    let entry = insert_trash(&tx, "request", &req.name, &parent_path, &payload)?;
+    delete_request(&tx, id)?;
+    tx.commit()?;
+    Ok(entry)
+}
+
+pub fn purge_expired_trash(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let cutoff = (Utc::now() - Duration::days(30)).to_rfc3339();
+    conn.execute("DELETE FROM trash WHERE deleted_at < ?1", params![cutoff])?;
+    Ok(())
+}
+
+pub fn list_trash(conn: &Connection) -> Result<Vec<TrashEntry>, rusqlite::Error> {
+    purge_expired_trash(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT id, item_type, name, parent_path, deleted_at FROM trash ORDER BY deleted_at DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(TrashEntry {
+            id: r.get(0)?,
+            item_type: r.get(1)?,
+            name: r.get(2)?,
+            parent_path: r.get(3)?,
+            deleted_at: r.get(4)?,
+        })
+    })?;
+    rows.collect()
+}
+
+fn get_trash_row(conn: &Connection, id: &str) -> Result<Option<(String, String)>, rusqlite::Error> {
+    let mut stmt = conn.prepare("SELECT name, payload_json FROM trash WHERE id = ?1")?;
+    stmt.query_row(params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+}
+
+pub fn restore_trash_item(conn: &Connection, id: &str) -> Result<(), rusqlite::Error> {
+    let (name, payload_json) = match get_trash_row(conn, id)? {
+        Some(row) => row,
+        None => return Ok(()),
+    };
+    let payload: TrashPayload = serde_json::from_str(&payload_json).unwrap_or(TrashPayload {
+        collection: None,
+        folders: Vec::new(),
+        requests: Vec::new(),
+    });
+
+    let target_collection_id = match &payload.collection {
+        Some(coll) => {
+            conn.execute(
+                "INSERT OR IGNORE INTO collections (id, name, description, auth_json, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![coll.id, coll.name, coll.description, coll.auth_json, coll.created_at],
+            )?;
+            coll.id.clone()
+        }
+        None => {
+            let original_cid = payload
+                .folders
+                .first()
+                .map(|f| f.collection_id.clone())
+                .or_else(|| payload.requests.first().map(|r| r.collection_id.clone()))
+                .unwrap_or_default();
+            if get_collection(conn, &original_cid)?.is_some() {
+                original_cid
+            } else {
+                let fallback = if name.is_empty() {
+                    "Restored".to_string()
+                } else {
+                    name
+                };
+                create_collection(conn, &fallback, "")?.id
+            }
+        }
+    };
+
+    let restored_folder_ids: HashSet<String> =
+        payload.folders.iter().map(|f| f.id.clone()).collect();
+    for folder in &payload.folders {
+        let parent = match &folder.parent_folder_id {
+            None => None,
+            Some(p) => {
+                if restored_folder_ids.contains(p) || get_folder(conn, p)?.is_some() {
+                    Some(p.clone())
+                } else {
+                    None
+                }
+            }
+        };
+        conn.execute(
+            "INSERT OR IGNORE INTO folders (id, collection_id, parent_folder_id, name, sort_order, auth_json) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                folder.id,
+                target_collection_id,
+                parent,
+                folder.name,
+                folder.sort_order,
+                folder.auth_json
+            ],
+        )?;
+    }
+
+    for req in &payload.requests {
+        let folder = match &req.folder_id {
+            None => None,
+            Some(f) => {
+                if restored_folder_ids.contains(f) || get_folder(conn, f)?.is_some() {
+                    Some(f.clone())
+                } else {
+                    None
+                }
+            }
+        };
+        conn.execute(
+            "INSERT OR IGNORE INTO requests (id, collection_id, folder_id, name, method, url, \
+             query_params_json, headers_json, body_type, body_content, auth_json, sort_order, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                req.id,
+                target_collection_id,
+                folder,
+                req.name,
+                req.method,
+                req.url,
+                req.query_params_json,
+                req.headers_json,
+                req.body_type,
+                req.body_content,
+                req.auth_json,
+                req.sort_order,
+                req.updated_at
+            ],
+        )?;
+    }
+
+    conn.execute("DELETE FROM trash WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+pub fn delete_trash_item(conn: &Connection, id: &str) -> Result<(), rusqlite::Error> {
+    conn.execute("DELETE FROM trash WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+pub fn empty_trash(conn: &Connection) -> Result<(), rusqlite::Error> {
+    conn.execute("DELETE FROM trash", [])?;
     Ok(())
 }

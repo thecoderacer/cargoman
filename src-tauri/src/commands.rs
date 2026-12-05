@@ -2,7 +2,7 @@ use crate::db;
 use crate::http;
 use crate::models::{
     AuthConfig, Collection, Environment, Folder, HistoryEntry, HttpRequestInput, HttpResponse,
-    ImportSummary, ParsedCurl, RequestItem, Variable,
+    ImportSummary, ParsedCurl, RequestItem, TrashEntry, Variable,
 };
 use crate::variables::{build_variable_map, resolve_template};
 use crate::AppState;
@@ -325,6 +325,52 @@ pub fn clear_history(state: State<AppState>) -> Result<(), String> {
 pub fn delete_history(state: State<AppState>, id: String) -> Result<(), String> {
     let conn = lock(&state)?;
     db::delete_history(&conn, &id).map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------------------
+// Trash (soft delete)
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn trash_collection(state: State<AppState>, id: String) -> Result<TrashEntry, String> {
+    let conn = lock(&state)?;
+    db::move_collection_to_trash(&conn, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn trash_folder(state: State<AppState>, id: String) -> Result<TrashEntry, String> {
+    let conn = lock(&state)?;
+    db::move_folder_to_trash(&conn, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn trash_request(state: State<AppState>, id: String) -> Result<TrashEntry, String> {
+    let conn = lock(&state)?;
+    db::move_request_to_trash(&conn, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_trash(state: State<AppState>) -> Result<Vec<TrashEntry>, String> {
+    let conn = lock(&state)?;
+    db::list_trash(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn restore_trash_item(state: State<AppState>, id: String) -> Result<(), String> {
+    let conn = lock(&state)?;
+    db::restore_trash_item(&conn, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn delete_trash_item(state: State<AppState>, id: String) -> Result<(), String> {
+    let conn = lock(&state)?;
+    db::delete_trash_item(&conn, &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn empty_trash(state: State<AppState>) -> Result<(), String> {
+    let conn = lock(&state)?;
+    db::empty_trash(&conn).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------------------

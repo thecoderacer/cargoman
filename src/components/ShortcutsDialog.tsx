@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Code, Search } from "lucide-react";
+import { Code, Coffee, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -164,6 +164,12 @@ export function ShortcutsDialog() {
           >
             Built by @thecoderacer
           </a>
+          <button
+            onClick={() => openExternal("https://ko-fi.com/thecoderacer")}
+            className="flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            <Coffee className="h-3 w-3" /> Support on Ko-fi
+          </button>
         </div>
       </DialogContent>
     </Dialog>

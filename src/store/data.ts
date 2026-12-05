@@ -7,6 +7,7 @@ import type {
   Folder,
   HistoryEntry,
   RequestItem,
+  TrashEntry,
   Variable,
 } from "@/lib/types";
 
@@ -16,6 +17,7 @@ interface DataState {
   requests: RequestItem[];
   environments: Environment[];
   history: HistoryEntry[];
+  trash: TrashEntry[];
   activeEnvironmentId: string | null;
   loaded: boolean;
 
@@ -23,17 +25,18 @@ interface DataState {
   refreshCollections: () => Promise<void>;
   refreshEnvironments: () => Promise<void>;
   refreshHistory: () => Promise<void>;
+  refreshTrash: () => Promise<void>;
   setActiveEnvironment: (id: string | null) => void;
 
   createCollection: (name: string) => Promise<Collection>;
   renameCollection: (id: string, name: string) => Promise<void>;
-  deleteCollection: (id: string) => Promise<void>;
+  deleteCollection: (id: string) => Promise<TrashEntry>;
   createFolder: (collectionId: string, parentFolderId: string | null, name: string) => Promise<Folder>;
   renameFolder: (id: string, name: string) => Promise<void>;
-  deleteFolder: (id: string) => Promise<void>;
+  deleteFolder: (id: string) => Promise<TrashEntry>;
   createRequest: (collectionId: string, folderId: string | null, name: string) => Promise<RequestItem>;
   renameRequest: (id: string, name: string) => Promise<void>;
-  deleteRequest: (id: string) => Promise<void>;
+  deleteRequest: (id: string) => Promise<TrashEntry>;
   duplicateRequest: (id: string) => Promise<void>;
   moveRequest: (
     id: string,
@@ -55,6 +58,10 @@ interface DataState {
 
   clearHistory: () => Promise<void>;
   deleteHistory: (id: string) => Promise<void>;
+
+  restoreTrashItem: (id: string) => Promise<void>;
+  deleteTrashItem: (id: string) => Promise<void>;
+  emptyTrash: () => Promise<void>;
 }
 
 export const useData = create<DataState>((set, get) => ({
@@ -63,14 +70,16 @@ export const useData = create<DataState>((set, get) => ({
   requests: [],
   environments: [],
   history: [],
+  trash: [],
   activeEnvironmentId: null,
   loaded: false,
 
   refresh: async () => {
-    const [collections, environments, history] = await Promise.all([
+    const [collections, environments, history, trash] = await Promise.all([
       api.listCollections(),
       api.listEnvironments(),
       api.listHistory(),
+      api.listTrash(),
     ]);
     const folders: Folder[] = [];
     const requests: RequestItem[] = [];
@@ -78,7 +87,7 @@ export const useData = create<DataState>((set, get) => ({
       folders.push(...(await api.listFolders(c.id)));
       requests.push(...(await api.listRequests(c.id)));
     }
-    set({ collections, folders, requests, environments, history, loaded: true });
+    set({ collections, folders, requests, environments, history, trash, loaded: true });
   },
 
   refreshCollections: async () => {
@@ -102,6 +111,11 @@ export const useData = create<DataState>((set, get) => ({
     set({ history });
   },
 
+  refreshTrash: async () => {
+    const trash = await api.listTrash();
+    set({ trash });
+  },
+
   setActiveEnvironment: (id) => set({ activeEnvironmentId: id }),
 
   createCollection: async (name) => {
@@ -114,8 +128,10 @@ export const useData = create<DataState>((set, get) => ({
     await get().refreshCollections();
   },
   deleteCollection: async (id) => {
-    await api.deleteCollection(id);
+    const entry = await api.trashCollection(id);
     await get().refreshCollections();
+    await get().refreshTrash();
+    return entry;
   },
   createFolder: async (collectionId, parentFolderId, name) => {
     const f = await api.createFolder(collectionId, parentFolderId, name);
@@ -127,8 +143,10 @@ export const useData = create<DataState>((set, get) => ({
     await get().refreshCollections();
   },
   deleteFolder: async (id) => {
-    await api.deleteFolder(id);
+    const entry = await api.trashFolder(id);
     await get().refreshCollections();
+    await get().refreshTrash();
+    return entry;
   },
   createRequest: async (collectionId, folderId, name) => {
     const r = await api.createRequest(collectionId, folderId, name, "GET", "");
@@ -140,8 +158,10 @@ export const useData = create<DataState>((set, get) => ({
     await get().refreshCollections();
   },
   deleteRequest: async (id) => {
-    await api.deleteRequest(id);
+    const entry = await api.trashRequest(id);
     await get().refreshCollections();
+    await get().refreshTrash();
+    return entry;
   },
   duplicateRequest: async (id) => {
     await api.duplicateRequest(id);
@@ -186,5 +206,19 @@ export const useData = create<DataState>((set, get) => ({
   deleteHistory: async (id) => {
     await api.deleteHistory(id);
     await get().refreshHistory();
+  },
+
+  restoreTrashItem: async (id) => {
+    await api.restoreTrashItem(id);
+    await get().refreshCollections();
+    await get().refreshTrash();
+  },
+  deleteTrashItem: async (id) => {
+    await api.deleteTrashItem(id);
+    await get().refreshTrash();
+  },
+  emptyTrash: async () => {
+    await api.emptyTrash();
+    await get().refreshTrash();
   },
 }));

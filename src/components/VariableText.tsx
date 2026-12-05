@@ -23,8 +23,8 @@ export function VariableText({
             className={cn(
               "rounded px-0.5 font-medium",
               s.kind === "resolved"
-                ? "bg-amber-500/15 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400"
-                : "bg-rose-500/15 text-rose-600 dark:bg-rose-400/15 dark:text-rose-400",
+                ? "bg-blue-500/15 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400"
+                : "bg-rose-500/10 text-rose-600 dark:bg-rose-400/15 dark:text-rose-400",
             )}
           >
             {s.text}

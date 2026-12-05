@@ -41,10 +41,10 @@
   --syntax-number: #b45309;
   --syntax-boolean: #7c3aed;
 
-  --var-resolved: #d97706; /* amber-600 */
-  --var-resolved-bg: rgb(245 158 11 / 0.15); /* amber-500/15 */
+  --var-resolved: #2563eb; /* blue-600 */
+  --var-resolved-bg: rgb(59 130 246 / 0.15); /* blue-500/15 */
   --var-unresolved: #e11d48; /* rose-600 */
-  --var-unresolved-bg: rgb(244 63 94 / 0.15); /* rose-500/15 */
+  --var-unresolved-bg: rgb(244 63 94 / 0.10); /* rose-500/10 */
 
   --radius: 0.375rem;
 }
@@ -88,8 +88,8 @@
   --syntax-number: #fcd34d;
   --syntax-boolean: #c4b5fd;
 
-  --var-resolved: #fbbf24; /* amber-400 */
-  --var-resolved-bg: rgb(251 191 36 / 0.15); /* amber-400/15 */
+  --var-resolved: #60a5fa; /* blue-400 */
+  --var-resolved-bg: rgb(96 165 250 / 0.15); /* blue-400/15 */
   --var-unresolved: #fb7185; /* rose-400 */
   --var-unresolved-bg: rgb(251 113 133 / 0.15); /* rose-400/15 */
 }

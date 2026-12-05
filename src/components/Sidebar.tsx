@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileJson, FolderPlus, Import, Plus, Search, Terminal } from "lucide-react";
+import { FileJson, FolderPlus, Import, Plus, Search, Terminal, Trash2 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { CollectionTree } from "./CollectionTree";
 import { HistoryList } from "./HistoryList";
 import { ImportCurlDialog } from "./ImportCurlDialog";
 import { PromptDialog } from "./PromptDialog";
+import { TrashModal } from "./TrashModal";
 
 export function Sidebar() {
   const newTab = useTabs((s) => s.newTab);
@@ -30,6 +31,8 @@ export function Sidebar() {
   const [newCollectionOpen, setNewCollectionOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const trashCount = useData((s) => s.trash.length);
 
   const asideRef = useRef<HTMLElement>(null);
 
@@ -193,7 +196,18 @@ export function Sidebar() {
         </div>
       </Tabs>
 
-      <div className="flex shrink-0 items-center justify-end border-t border-border px-2 py-1">
+      <div className="flex shrink-0 items-center justify-between border-t border-border px-2 py-1">
+        <button
+          onClick={() => setTrashOpen(true)}
+          className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"
+        >
+          <Trash2 className="h-3 w-3" /> Trash
+          {trashCount > 0 && (
+            <span className="rounded-full bg-muted px-1.5 py-px font-mono text-[9px] text-muted-foreground">
+              {trashCount}
+            </span>
+          )}
+        </button>
         <button
           onClick={() => useUi.getState().setShortcutsOpen(true)}
           className="text-[10px] text-muted-foreground hover:text-foreground"
@@ -217,6 +231,7 @@ export function Sidebar() {
         onSubmit={(name) => createCollection(name)}
       />
       <ImportCurlDialog open={importOpen} onOpenChange={setImportOpen} />
+      <TrashModal open={trashOpen} onOpenChange={setTrashOpen} />
     </aside>
   );
 }
