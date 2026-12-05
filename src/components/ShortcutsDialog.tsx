@@ -59,6 +59,9 @@ const SHORTCUTS: ShortcutDef[] = [
     chords: [["⌘", "⇧", "L"]],
   },
   { action: "Generate Code Snippet", category: "Editing & View", chords: [["⌘", "⇧", "C"]] },
+  { action: "Zoom In", category: "Editing & View", chords: [["⌘", "+"]] },
+  { action: "Zoom Out", category: "Editing & View", chords: [["⌘", "-"]] },
+  { action: "Reset Zoom", category: "Editing & View", chords: [["⌘", "0"]] },
   { action: "Open Keyboard Shortcuts Help", category: "Editing & View", chords: [["⌘", "/"]] },
   // Split Panes
   { action: "Split Editor Right", category: "Split Panes", chords: [["⌘", "K", "→"]] },

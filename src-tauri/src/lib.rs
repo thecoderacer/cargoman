@@ -77,6 +77,17 @@ fn build_menu(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
         &PredefinedMenuItem::select_all(handle, None)?,
     ])?;
 
+    // --- View menu (window zoom) ---
+    let zoom_in = MenuItem::with_id(handle, "zoom-in", "Zoom In", true, Some("CmdOrCtrl+Equal"))?;
+    let zoom_out = MenuItem::with_id(handle, "zoom-out", "Zoom Out", true, Some("CmdOrCtrl+Minus"))?;
+    let zoom_reset =
+        MenuItem::with_id(handle, "zoom-reset", "Actual Size", true, Some("CmdOrCtrl+Digit0"))?;
+    let view_menu = Submenu::with_items(handle, "View", true, &[
+        &zoom_in,
+        &zoom_out,
+        &zoom_reset,
+    ])?;
+
     let window_menu = Submenu::with_items(handle, "Window", true, &[
         &PredefinedMenuItem::minimize(handle, None)?,
         &PredefinedMenuItem::zoom(handle, None)?,
@@ -117,7 +128,7 @@ fn build_menu(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
         &help_about,
     ])?;
 
-    Menu::with_items(handle, &[&app_menu, &edit_menu, &window_menu, &help_menu])
+    Menu::with_items(handle, &[&app_menu, &edit_menu, &view_menu, &window_menu, &help_menu])
 }
 
 /// Emit a frontend event, targeting the main window's webview explicitly so menu
@@ -150,6 +161,9 @@ fn handle_menu_event(app: &tauri::AppHandle, event: tauri::menu::MenuEvent) {
         }
         "install-cli" => emit_cli_result(app, "menu:cli-install-result", commands::install_cli_to_path()),
         "uninstall-cli" => emit_cli_result(app, "menu:cli-uninstall-result", commands::uninstall_cli_from_path()),
+        "zoom-in" => emit_to_main(app, "menu:zoom-in", ()),
+        "zoom-out" => emit_to_main(app, "menu:zoom-out", ()),
+        "zoom-reset" => emit_to_main(app, "menu:zoom-reset", ()),
         _ => {}
     }
 }
