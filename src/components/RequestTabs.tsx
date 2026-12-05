@@ -134,6 +134,7 @@ export function RequestTabs({ pane }: { pane: Pane }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
+            type="button"
             title="Split Editor"
             className={cn(
               "flex h-9 w-8 shrink-0 items-center justify-center",
@@ -143,7 +144,7 @@ export function RequestTabs({ pane }: { pane: Pane }) {
             <Columns2 className="h-3.5 w-3.5" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="min-w-[210px]">
           <DropdownMenuLabel className="text-[11px]">Split Editor</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {SPLIT_ACTIONS.map((s) => (

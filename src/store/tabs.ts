@@ -317,15 +317,28 @@ export const useTabs = create<TabsState>((set, get) => ({
   splitPane: (paneId, action) => {
     set((s) => {
       const pane = findPaneById(s.root, paneId);
-      if (!pane || !pane.activeTabId || pane.tabIds.length < 2) return {};
+      if (!pane || !pane.activeTabId) return {};
       const activeTabId = pane.activeTabId;
-      const sourceTabIds = pane.tabIds.filter((id) => id !== activeTabId);
-      const newPane: Pane = { type: "pane", id: uid(), tabIds: [activeTabId], activeTabId };
-      const sourcePane: Pane = {
-        ...pane,
-        tabIds: sourceTabIds,
-        activeTabId: sourceTabIds[0] ?? null,
-      };
+      const src = s.tabs.find((t) => t.tabId === activeTabId);
+      if (!src) return {};
+
+      // The active tab moves into the new pane; if that would empty the source
+      // pane, duplicate it instead so both panes keep an active request.
+      let newTabId = activeTabId;
+      let extraTab: RequestDraft | null = null;
+      let sourceTabIds = pane.tabIds.filter((id) => id !== activeTabId);
+      let sourceActive: string | null;
+      if (sourceTabIds.length === 0) {
+        extraTab = { ...src, tabId: uid(), requestId: null };
+        newTabId = extraTab.tabId;
+        sourceTabIds = pane.tabIds;
+        sourceActive = pane.activeTabId;
+      } else {
+        sourceActive = sourceTabIds[0] ?? null;
+      }
+
+      const newPane: Pane = { type: "pane", id: uid(), tabIds: [newTabId], activeTabId: newTabId };
+      const sourcePane: Pane = { ...pane, tabIds: sourceTabIds, activeTabId: sourceActive };
 
       let first: PaneNode;
       let second: PaneNode;
@@ -360,7 +373,12 @@ export const useTabs = create<TabsState>((set, get) => ({
         second,
         firstSize: 50,
       };
-      return { root: replacePane(s.root, pane.id, splitNode), focusedPaneId: newPane.id };
+      const tabs = extraTab ? [...s.tabs, extraTab] : s.tabs;
+      return {
+        tabs,
+        root: replacePane(s.root, pane.id, splitNode),
+        focusedPaneId: newPane.id,
+      };
     });
   },
 
