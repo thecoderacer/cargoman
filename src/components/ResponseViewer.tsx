@@ -3,6 +3,7 @@ import { Check, ChevronsDownUp, ChevronsUpDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
+import { useActiveTabId } from "@/lib/pane-context";
 import { formatBytes, formatDuration, statusColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CodeView } from "./CodeView";
@@ -20,9 +21,9 @@ function isJson(text: string): boolean {
 }
 
 export function ResponseViewer() {
-  const activeTabId = useTabs((s) => s.activeTabId);
-  const response = useTabs((s) => (s.activeTabId ? s.responses[s.activeTabId] : null));
-  const sending = useTabs((s) => (s.activeTabId ? s.sending[s.activeTabId] : false));
+  const activeTabId = useActiveTabId();
+  const response = useTabs((s) => (activeTabId ? s.responses[activeTabId] : null));
+  const sending = useTabs((s) => (activeTabId ? s.sending[activeTabId] : false));
   const [copied, setCopied] = useState(false);
   const prettyEditorRef = useRef<JsonEditorHandle>(null);
 

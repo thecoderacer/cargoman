@@ -124,7 +124,7 @@ export function Sidebar() {
   return (
     <aside ref={asideRef} className="relative flex h-full w-full flex-col border-r border-border bg-background">
       <div className="flex items-center gap-1 p-2">
-        <Button size="sm" className="flex-1" onClick={() => newTab()}>
+        <Button size="sm" className="h-7 flex-1 text-xs" onClick={() => newTab()}>
           <Plus className="mr-1 h-3.5 w-3.5" /> New Request
         </Button>
         <Button

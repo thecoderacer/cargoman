@@ -1,5 +1,6 @@
 import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
+import { useActiveDraft } from "@/lib/pane-context";
 import type { Folder } from "@/lib/types";
 import { InlineEditableText } from "./InlineEditableText";
 import { MethodBadge } from "./MethodBadge";
@@ -17,7 +18,7 @@ function folderPath(folders: Folder[], folderId: string | null): Folder[] {
 }
 
 export function Breadcrumb() {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const collections = useData((s) => s.collections);
   const folders = useData((s) => s.folders);
   const renameTab = useTabs((s) => s.renameTab);

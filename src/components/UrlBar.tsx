@@ -13,13 +13,14 @@ import { api } from "@/lib/tauri";
 import { applyCurl } from "@/lib/curl";
 import { resolveSegmented, segmentVariables } from "@/lib/variables";
 import { useVariables } from "@/lib/useVariables";
+import { useActiveDraft } from "@/lib/pane-context";
 import { HighlightedInput } from "./HighlightedInput";
 import { VariableText } from "./VariableText";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 export function UrlBar({ onSend }: { onSend: () => void }) {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
   const vars = useVariables();
 

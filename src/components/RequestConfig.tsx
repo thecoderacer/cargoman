@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { useVariables } from "@/lib/useVariables";
+import { useActiveDraft } from "@/lib/pane-context";
 import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
 import { JsonEditor } from "./JsonEditor";
@@ -19,7 +20,7 @@ import { KeyValueEditor } from "./KeyValueEditor";
 import { LayoutToggle } from "./LayoutToggle";
 
 function BodyEditor({ vars }: { vars: Record<string, string> }) {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
   if (!draft) return null;
   const body = draft.body;
@@ -83,7 +84,7 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
 }
 
 function RequestAuthEditor() {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
   const [parentAuth, setParentAuth] = useState<AuthConfig | null>(null);
 
@@ -116,7 +117,7 @@ function RequestAuthEditor() {
 }
 
 export function RequestConfig() {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
   const vars = useVariables();
   if (!draft) return null;

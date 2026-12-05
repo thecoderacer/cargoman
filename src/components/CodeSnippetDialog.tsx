@@ -19,8 +19,8 @@ import { buildVariableMap } from "@/lib/variables";
 import { generateSnippet, SNIPPET_LANGUAGES } from "@/lib/snippets";
 import type { HttpRequestInput, Variable } from "@/lib/types";
 import { useData } from "@/store/data";
-import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
+import { useActiveDraft } from "@/lib/pane-context";
 import { CodeView } from "./CodeView";
 
 function parseVariables(json?: string): Variable[] {
@@ -34,7 +34,7 @@ function parseVariables(json?: string): Variable[] {
 export function CodeSnippetDialog() {
   const open = useUi((s) => s.snippetOpen);
   const setOpen = useUi((s) => s.setSnippetOpen);
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const environments = useData((s) => s.environments);
   const activeEnvironmentId = useData((s) => s.activeEnvironmentId);
 
