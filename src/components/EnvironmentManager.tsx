@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Eye, EyeOff, Globe, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Globe, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -168,12 +166,12 @@ export function EnvironmentManager({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Manage Environments</DialogTitle>
-          </DialogHeader>
-          <div className="flex h-[440px] gap-4">
-            <div className="flex w-60 shrink-0 flex-col border-r bg-muted/25">
+        <DialogContent className="sm:max-w-3xl overflow-hidden p-0" showCloseButton={false}>
+          <div className="flex h-[480px] w-full overflow-hidden">
+            <div className="flex w-60 shrink-0 flex-col border-r bg-muted/30">
+              <div className="flex h-12 shrink-0 items-center border-b px-4 text-sm font-semibold">
+                Manage Environments
+              </div>
               <ScrollArea className="flex-1">
                 <div className="flex flex-col gap-0.5 p-2">
                   {globals.map(renderItem)}
@@ -199,32 +197,34 @@ export function EnvironmentManager({
               </div>
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col bg-background">
               {selected ? (
                 <>
-                  <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-                    {selected.is_global ? (
-                      <span className="flex items-center gap-1.5 text-sm font-medium">
-                        <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="truncate">{selected.name}</span>
+                  <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {selected.is_global ? (
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{selected.name}</span>
+                        </span>
+                      ) : (
+                        <div
+                          className="min-w-0"
+                          onDoubleClick={() => headerRenameRef.current?.startEdit()}
+                        >
+                          <InlineEditableText
+                            ref={headerRenameRef}
+                            value={selected.name}
+                            onCommit={(v) => renameEnvironment(selected.id, v)}
+                            className="block min-w-0 truncate text-sm font-semibold"
+                          />
+                        </div>
+                      )}
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        {vars.length} variable{vars.length === 1 ? "" : "s"}
                       </span>
-                    ) : (
-                      <div
-                        className="min-w-0 flex-1"
-                        onDoubleClick={() => headerRenameRef.current?.startEdit()}
-                      >
-                        <InlineEditableText
-                          ref={headerRenameRef}
-                          value={selected.name}
-                          onCommit={(v) => renameEnvironment(selected.id, v)}
-                          className="block min-w-0 truncate text-sm font-medium"
-                        />
-                      </div>
-                    )}
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                      {vars.length} variable{vars.length === 1 ? "" : "s"}
-                    </span>
-                    <div className="ml-auto">
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {activeEnvironmentId === selected.id ? (
                         <span className="text-[11px] text-muted-foreground">Active</span>
                       ) : (
@@ -236,10 +236,19 @@ export function EnvironmentManager({
                           Set Active
                         </Button>
                       )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        title="Close"
+                        onClick={() => onOpenChange(false)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-[20px_34%_1fr_28px] gap-2 px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <div className="grid grid-cols-[20px_34%_minmax(0,1fr)_28px] gap-2 px-5 py-2 text-[11px] uppercase tracking-wide text-muted-foreground">
                     <span />
                     <span>Variable</span>
                     <span>Value</span>
@@ -247,11 +256,11 @@ export function EnvironmentManager({
                   </div>
 
                   <ScrollArea className="flex-1">
-                    <div className="flex flex-col gap-1 px-3 pb-2">
+                    <div className="flex flex-col gap-1 px-5 pb-2">
                       {vars.map((v) => (
                         <div
                           key={v.id}
-                          className="grid grid-cols-[20px_34%_1fr_28px] items-center gap-2"
+                          className="grid grid-cols-[20px_34%_minmax(0,1fr)_28px] items-center gap-2"
                         >
                           <Checkbox
                             checked={v.enabled}
@@ -262,15 +271,15 @@ export function EnvironmentManager({
                             value={v.key}
                             onChange={(e) => patchVar(v.id, { key: e.target.value })}
                             placeholder="name"
-                            className="h-7 bg-elevated font-mono text-xs"
+                            className="h-8 min-w-0 bg-elevated font-mono text-xs"
                           />
-                          <div className="relative">
+                          <div className="relative min-w-0">
                             <Input
                               value={v.value}
                               type={v.is_secret ? "password" : "text"}
                               onChange={(e) => patchVar(v.id, { value: e.target.value })}
                               placeholder="value"
-                              className="h-7 w-full bg-elevated pr-8 font-mono text-xs"
+                              className="h-8 w-full min-w-0 bg-elevated pr-8 font-mono text-xs"
                             />
                             <button
                               type="button"
