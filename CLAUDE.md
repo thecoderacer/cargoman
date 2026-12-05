@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-**Cargoman** (v0.2.0-alpha) — a native macOS API client + terminal companion. Built with **Tauri v2** (Rust backend) + React 19 / TypeScript / Tailwind v4 / shadcn-ui, Zustand for state. All HTTP runs from Rust via `reqwest` (never browser `fetch`) to bypass CORS and support self-signed endpoints. A `cargoman-cli` binary shares the same Rust core (`cargorust_lib`) for running collections from the terminal. Repo/CI target: `github.com/thecoderacer/cargoman`, identifier `com.thecoderacer.cargoman`, Homebrew tap `thecoderacer/homebrew-tap`.
+**Cargoman** (v0.2.1-alpha) — a native macOS API client + terminal companion. Built with **Tauri v2** (Rust backend) + React 19 / TypeScript / Tailwind v4 / shadcn-ui, Zustand for state. All HTTP runs from Rust via `reqwest` (never browser `fetch`) to bypass CORS and support self-signed endpoints. A `cargoman-cli` binary shares the same Rust core (`cargorust_lib`) for running collections from the terminal. Repo/CI target: `github.com/thecoderacer/cargoman`, identifier `com.thecoderacer.cargoman`, Homebrew tap `thecoderacer/homebrew-tap`.
 
 ## Commands
 
@@ -65,7 +65,7 @@ cargo run --bin cargoman-cli -- --help   # invoke the CLI (list / run / --versio
 - **Tailwind v4** (via `@tailwindcss/vite`), not v3 — no `tailwind.config.js`; theme lives in `src/index.css`.
 - **shadcn/ui** components live in `src/components/ui/` and import `cn` from `@/lib/utils`; `npx shadcn@latest add <component>` may regenerate `from "cn"` imports that must be corrected back to `@/lib/utils`.
 - **Rust edition 2024**, crate `cargorust` / lib `cargorust_lib`. Two bins: `cargorust` (app, `default-run`) and `cargoman-cli`.
-- **Version is `0.2.0-alpha`, kept in four places**: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and the hardcoded version string in `src/bin/cargoman-cli.rs`. Bump all four together.
+- **Version is `0.2.1-alpha`, kept in four places**: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and the hardcoded version string in `src/bin/cargoman-cli.rs`. Bump all four together.
 - **Updater `pubkey` is still `PASTE_PUBLIC_KEY_HERE`** in `tauri.conf.json` → `plugins.updater.pubkey`; set the real pubkey + `TAURI_SIGNING_PRIVATE_KEY`(+password) secrets before a release. `createUpdaterArtifacts: true` makes an unsigned local `tauri build` fail at signing — flip to `false` for local-only builds.
 - **CLI sidecar bundling:** do **not** use `bundle.externalBin` for `cargoman-cli` — it makes `tauri-build` fail at `cargo check` time when the binary isn't pre-staged. The CLI is bundled via `bundle.resources: ["binaries/*"]` + a committed `binaries/.gitkeep` (globs tolerate empty); the release workflow stages `target/<triple>/release/cargoman-cli` → `binaries/cargoman-cli` before `tauri build`.
 - **Native macOS menu owns `⌘W`** (the Window menu now has `Close Window`), so `⌘W` closes the window, not a tab; tabs close via their × button.

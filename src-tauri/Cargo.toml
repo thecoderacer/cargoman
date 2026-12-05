@@ -1,6 +1,6 @@
 [package]
 name = "cargorust"
-version = "0.2.0-alpha"
+version = "0.2.1-alpha"
 description = "Cargoman — native macOS API client & CLI built with Tauri v2 + Rust"
 authors = ["Anggara Pratama Putra"]
 edition = "2024"
