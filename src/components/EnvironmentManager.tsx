@@ -12,7 +12,7 @@ import { useData } from "@/store/data";
 import { cn } from "@/lib/utils";
 import { uid } from "@/lib/format";
 import type { Environment, Variable } from "@/lib/types";
-import { PromptDialog } from "./PromptDialog";
+import { PromptDialog, ConfirmDialog } from "./PromptDialog";
 import {
   InlineEditableText,
   type InlineEditableTextHandle,
@@ -45,6 +45,7 @@ export function EnvironmentManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [vars, setVars] = useState<Variable[]>([]);
   const [newEnvOpen, setNewEnvOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Environment | null>(null);
 
   const renameRefs = useRef(new Map<string, InlineEditableTextHandle>());
   const headerRenameRef = useRef<InlineEditableTextHandle | null>(null);
@@ -153,7 +154,7 @@ export function EnvironmentManager({
             title="Delete"
             onClick={(ev) => {
               ev.stopPropagation();
-              deleteEnvironment(e.id);
+              setDeleteTarget(e);
             }}
           >
             <Trash2 className="h-3 w-3 text-muted-foreground" />
@@ -331,6 +332,16 @@ export function EnvironmentManager({
         initialValue=""
         onOpenChange={setNewEnvOpen}
         onSubmit={(name) => createEnvironment(name)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete environment?"
+        description={`"${deleteTarget?.name}" and its variables will be permanently deleted.`}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteEnvironment(deleteTarget.id);
+        }}
       />
     </>
   );
