@@ -58,6 +58,24 @@ jobs:
           tar -czf cargoman-cli-macos-${{ matrix.arch }}.tar.gz -C target/${{ matrix.target }}/release cargoman-cli
           mv cargoman-cli-macos-${{ matrix.arch }}.tar.gz dist/
 
+      - name: Extract changelog notes
+        id: changelog
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BODY="$(awk -v ver="$VERSION" '
+            BEGIN { header = "## [" ver "]" }
+            /^## \[/ { if (seen) exit; if (index($0, header) == 1) seen = 1 }
+            seen
+          ' CHANGELOG.md)"
+          if [ -z "$BODY" ]; then
+            BODY='See the assets below to download the macOS installer (`.dmg`) and the standalone `cargoman-cli` binary.'
+          fi
+          {
+            echo 'body<<CHANGELOG_EOF'
+            printf '%s\n' "$BODY"
+            echo 'CHANGELOG_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build & release app
         uses: tauri-apps/tauri-action@v0
         env:
@@ -67,7 +85,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Cargoman ${{ github.ref_name }}"
-          releaseBody: "See the assets below to download the macOS installer (`.dmg`) and the standalone `cargoman-cli` binary."
+          releaseBody: ${{ steps.changelog.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}
