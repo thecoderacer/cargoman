@@ -15,7 +15,7 @@
   <a href="https://ko-fi.com/thecoderacer"><img src="https://img.shields.io/badge/Ko--fi-Support%20Cargoman-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
 </p>
 
-> ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.1.1-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
+> ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.2.0-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
 
 Cargoman is a Postman/Insomnia-style API client that ships as a **native macOS app** plus a **terminal companion (`cargoman-cli`)**. Every request is executed from a shared Rust core via `reqwest` (never the browser), so CORS is a non-issue and self-signed / local endpoints just work. The adaptive logo lives in [`src/components/CargomanLogo.tsx`](src/components/CargomanLogo.tsx).
 
@@ -88,7 +88,7 @@ brew install thecoderacer/tap/cargoman-cli
 `cargoman-cli` shares the exact same execution engine, variable resolver, and auth handler as the GUI, so results match the app one-for-one. It reads collections directly from Cargoman's local SQLite database or from a Postman Collection v2.1 `.json` file.
 
 ```bash
-cargoman-cli --version          # cargoman-cli 0.1.1-alpha — In Rust We Trust.
+cargoman-cli --version          # cargoman-cli 0.2.0-alpha — In Rust We Trust.
 cargoman-cli list               # list collections & environments in the local DB
 cargoman-cli run "Your Collection"      # run a collection by name (or ID)
 cargoman-cli run collection.json # …or from a Postman .json file
@@ -151,7 +151,7 @@ This produces `Cargoman.app` and the `.dmg` under `src-tauri/target/release/bund
 
 ### Releasing a new version
 
-1. Bump `version` to `0.1.1-alpha` (or the next tag) in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`, and the `cargoman-cli` version string in `src-tauri/src/bin/cargoman-cli.rs`.
+1. Bump `version` to `0.2.0-alpha` (or the next tag) in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`, and the `cargoman-cli` version string in `src-tauri/src/bin/cargoman-cli.rs`.
 2. Generate a signing key once (if you haven't yet):
 
    ```bash
@@ -163,7 +163,7 @@ This produces `Cargoman.app` and the `.dmg` under `src-tauri/target/release/bund
 3. Tag and push — the [release workflow](.github/workflows/release.yml) builds the DMGs **and** the `cargoman-cli` binaries and publishes them to the same release:
 
    ```bash
-   git tag v0.1.1-alpha
+   git tag v0.2.0-alpha
    git push origin main --tags
    ```
 
