@@ -18,7 +18,7 @@ export function AboutModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader className="items-center text-center sm:items-center sm:text-center">
           <CargomanLogo variant="icon" size={56} />
           <DialogTitle>Cargoman</DialogTitle>
