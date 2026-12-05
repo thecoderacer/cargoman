@@ -1,0 +1,186 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTabs } from "@/store/tabs";
+import { api } from "@/lib/tauri";
+import type { AuthConfig, BodyType } from "@/lib/types";
+import { AuthEditor } from "./AuthEditor";
+import { JsonEditor } from "./JsonEditor";
+import { KeyValueEditor } from "./KeyValueEditor";
+
+function BodyEditor() {
+  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const updateActive = useTabs((s) => s.updateActive);
+  if (!draft) return null;
+  const body = draft.body;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Select
+        value={body.body_type}
+        onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
+      >
+        <SelectTrigger className="h-8 w-48 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">None</SelectItem>
+          <SelectItem value="json">JSON</SelectItem>
+          <SelectItem value="form">Form URL-Encoded</SelectItem>
+        </SelectContent>
+      </Select>
+
+      {body.body_type === "json" && (
+        <>
+          <div className="h-[320px] overflow-hidden rounded-md border border-border">
+            <JsonEditor
+              value={body.raw}
+              onChange={(v) => updateActive({ body: { ...body, raw: v } })}
+              editable
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              try {
+                const pretty = JSON.stringify(JSON.parse(body.raw), null, 2);
+                updateActive({ body: { ...body, raw: pretty } });
+              } catch {
+                /* ignore invalid JSON */
+              }
+            }}
+          >
+            Prettify
+          </Button>
+        </>
+      )}
+
+      {body.body_type === "form" && (
+        <KeyValueEditor
+          items={body.form_fields}
+          onChange={(items) => updateActive({ body: { ...body, form_fields: items } })}
+          keyPlaceholder="Key"
+          valuePlaceholder="Value"
+          addLabel="Add field"
+        />
+      )}
+    </div>
+  );
+}
+
+function RequestAuthEditor() {
+  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const updateActive = useTabs((s) => s.updateActive);
+  const [parentAuth, setParentAuth] = useState<AuthConfig | null>(null);
+
+  useEffect(() => {
+    if (!draft || draft.auth.auth_type !== "inherit" || !draft.requestId) {
+      setParentAuth(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getParentAuth(draft.requestId)
+      .then((pa) => {
+        if (!cancelled) setParentAuth(pa);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [draft?.requestId, draft?.auth.auth_type]);
+
+  if (!draft) return null;
+  return (
+    <AuthEditor
+      auth={draft.auth}
+      onChange={(a) => updateActive({ auth: a })}
+      parentAuth={parentAuth}
+      parentLabel="parent"
+    />
+  );
+}
+
+export function RequestConfig() {
+  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const updateActive = useTabs((s) => s.updateActive);
+  if (!draft) return null;
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden">
+      <Tabs defaultValue="params" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-3 pr-4">
+          <TabsList className="h-8">
+            <TabsTrigger value="params">Params</TabsTrigger>
+            <TabsTrigger value="headers">Headers</TabsTrigger>
+            <TabsTrigger value="body">Body</TabsTrigger>
+            <TabsTrigger value="auth">Auth</TabsTrigger>
+          </TabsList>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Verify SSL
+            <Switch
+              checked={draft.verifySsl}
+              onCheckedChange={(c) => updateActive({ verifySsl: c })}
+            />
+          </label>
+        </div>
+
+        <TabsContent
+          value="params"
+          className="mt-0 flex-1 min-h-0 overflow-hidden data-[state=inactive]:hidden"
+        >
+          <div className="h-full overflow-y-auto p-2">
+            <KeyValueEditor
+              items={draft.queryParams}
+              onChange={(items) => updateActive({ queryParams: items })}
+              keyPlaceholder="Parameter"
+              valuePlaceholder="Value"
+              addLabel="Add parameter"
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="headers"
+          className="mt-0 flex-1 min-h-0 overflow-hidden data-[state=inactive]:hidden"
+        >
+          <div className="h-full overflow-y-auto p-2">
+            <KeyValueEditor
+              items={draft.headers}
+              onChange={(items) => updateActive({ headers: items })}
+              keyPlaceholder="Header"
+              valuePlaceholder="Value"
+              addLabel="Add header"
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="body"
+          className="mt-0 flex-1 min-h-0 overflow-hidden data-[state=inactive]:hidden"
+        >
+          <div className="h-full overflow-y-auto p-2">
+            <BodyEditor />
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="auth"
+          className="mt-0 flex-1 min-h-0 overflow-hidden data-[state=inactive]:hidden"
+        >
+          <RequestAuthEditor />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

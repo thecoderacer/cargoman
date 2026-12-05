@@ -1,0 +1,99 @@
+import { CircleHelp, Globe, Monitor, Moon, Settings2, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useData } from "@/store/data";
+import { useTheme } from "@/store/theme";
+import { useUi } from "@/store/ui";
+import { EnvironmentManager } from "./EnvironmentManager";
+
+function ThemeSwitcher() {
+  const preference = useTheme((s) => s.preference);
+  const setPreference = useTheme((s) => s.setPreference);
+  const Icon = preference === "light" ? Sun : preference === "dark" ? Moon : Monitor;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" className="h-7 w-7" title="Theme">
+          <Icon className="h-3.5 w-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setPreference("light")}>
+          <Sun className="mr-2 h-4 w-4" /> Light
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPreference("dark")}>
+          <Moon className="mr-2 h-4 w-4" /> Dark
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPreference("system")}>
+          <Monitor className="mr-2 h-4 w-4" /> System
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function TopBar() {
+  const environments = useData((s) => s.environments);
+  const activeEnvironmentId = useData((s) => s.activeEnvironmentId);
+  const setActiveEnvironment = useData((s) => s.setActiveEnvironment);
+  const envManagerOpen = useUi((s) => s.envManagerOpen);
+  const setEnvManagerOpen = useUi((s) => s.setEnvManagerOpen);
+  const setShortcutsOpen = useUi((s) => s.setShortcutsOpen);
+
+  const userEnvs = environments.filter((e) => !e.is_global);
+
+  return (
+    <header className="flex h-11 shrink-0 items-center border-b border-border bg-background">
+      <div
+        className="h-full w-[250px] shrink-0 border-r border-border"
+        data-tauri-drag-region
+      />
+      <div className="flex flex-1 items-center justify-end gap-2 px-3">
+        <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+        <Select
+          value={activeEnvironmentId ?? "none"}
+          onValueChange={(v) => setActiveEnvironment(v === "none" ? null : v)}
+        >
+          <SelectTrigger className="h-7 w-44 text-xs">
+            <SelectValue placeholder="No Environment" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No Environment</SelectItem>
+            {userEnvs.map((e) => (
+              <SelectItem key={e.id} value={e.id}>
+                {e.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button variant="outline" size="sm" className="h-7" onClick={() => setEnvManagerOpen(true)}>
+          <Settings2 className="mr-1 h-3.5 w-3.5" /> Manage
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-7 w-7"
+          title="Keyboard Shortcuts"
+          onClick={() => setShortcutsOpen(true)}
+        >
+          <CircleHelp className="h-3.5 w-3.5" />
+        </Button>
+        <ThemeSwitcher />
+      </div>
+      <EnvironmentManager open={envManagerOpen} onOpenChange={setEnvManagerOpen} />
+    </header>
+  );
+}
