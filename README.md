@@ -17,7 +17,7 @@
 
 > ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.3.0-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
 
-Cargoman is a Postman/Insomnia-style API client that ships as a **native macOS app** plus a **terminal companion (`cargoman-cli`)**. Every request is executed from a shared Rust core via `reqwest` (never the browser), so CORS is a non-issue and self-signed / local endpoints just work. The adaptive logo lives in [`src/components/CargomanLogo.tsx`](src/components/CargomanLogo.tsx).
+Cargoman is API client that ships as a **native macOS app** plus a **terminal companion (`cargoman-cli`)**. Every request is executed from a shared Rust core via `reqwest` (never the browser), so CORS is a non-issue and self-signed / local endpoints just work. The adaptive logo lives in [`src/components/CargomanLogo.tsx`](src/components/CargomanLogo.tsx).
 
 ---
 
