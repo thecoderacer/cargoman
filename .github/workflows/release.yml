@@ -130,6 +130,12 @@ jobs:
 
             app "Cargoman.app"
 
+            postflight do
+              system_command "/usr/bin/xattr",
+                             args: ["-cr", "#{appdir}/Cargoman.app"],
+                             sudo: false
+            end
+
             zap trash: [
               "~/Library/Application Support/com.thecoderacer.cargoman",
               "~/Library/Caches/com.thecoderacer.cargoman",

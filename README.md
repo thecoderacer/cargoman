@@ -14,7 +14,7 @@
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/built%20with-Tauri%20v2%20%26%20Rust-34D399" alt="Built with Tauri v2 & Rust" /></a>
 </p>
 
-> ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.1.0-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
+> ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.1.1-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
 
 Cargoman is a Postman/Insomnia-style API client that ships as a **native macOS app** plus a **terminal companion (`cargoman-cli`)**. Every request is executed from a shared Rust core via `reqwest` (never the browser), so CORS is a non-issue and self-signed / local endpoints just work. The adaptive logo lives in [`src/components/CargomanLogo.tsx`](src/components/CargomanLogo.tsx).
 
@@ -41,8 +41,9 @@ Cargoman is a Postman/Insomnia-style API client that ships as a **native macOS a
 
 ```bash
 brew tap thecoderacer/tap
-brew install --cask cargoman
-brew install cargoman-cli
+brew trust --tap thecoderacer/tap
+brew install --cask thecoderacer/tap/cargoman
+brew install thecoderacer/tap/cargoman-cli
 ```
 
 ### Manual download
@@ -54,6 +55,8 @@ brew install cargoman-cli
    ```bash
    xattr -cr /Applications/Cargoman.app
    ```
+
+> **Troubleshooting:** If macOS shows *"Cargoman is damaged and can't be opened"*, the quarantine attribute wasn't cleared. Run `xattr -cr /Applications/Cargoman.app` in Terminal and relaunch.
 
 > Apple Silicon (aarch64) and Intel (x86_64) builds are both published. The `cargoman-cli` binary is also released standalone as `cargoman-cli-macos-arm64.tar.gz` / `cargoman-cli-macos-x64.tar.gz`, or install it from inside the app via **Help (`⌘/`) → Install CLI to PATH…**.
 
@@ -84,7 +87,7 @@ brew install cargoman-cli
 `cargoman-cli` shares the exact same execution engine, variable resolver, and auth handler as the GUI, so results match the app one-for-one. It reads collections directly from Cargoman's local SQLite database or from a Postman Collection v2.1 `.json` file.
 
 ```bash
-cargoman-cli --version          # cargoman-cli 0.1.0-alpha — In Rust We Trust.
+cargoman-cli --version          # cargoman-cli 0.1.1-alpha — In Rust We Trust.
 cargoman-cli list               # list collections & environments in the local DB
 cargoman-cli run "MileApp"      # run a collection by name (or ID)
 cargoman-cli run collection.json # …or from a Postman .json file
@@ -147,7 +150,7 @@ This produces `Cargoman.app` and the `.dmg` under `src-tauri/target/release/bund
 
 ### Releasing a new version
 
-1. Bump `version` to `0.1.0-alpha` (or the next tag) in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`, and the `cargoman-cli` version string in `src-tauri/src/bin/cargoman-cli.rs`.
+1. Bump `version` to `0.1.1-alpha` (or the next tag) in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`, and the `cargoman-cli` version string in `src-tauri/src/bin/cargoman-cli.rs`.
 2. Generate a signing key once (if you haven't yet):
 
    ```bash
@@ -159,7 +162,7 @@ This produces `Cargoman.app` and the `.dmg` under `src-tauri/target/release/bund
 3. Tag and push — the [release workflow](.github/workflows/release.yml) builds the DMGs **and** the `cargoman-cli` binaries and publishes them to the same release:
 
    ```bash
-   git tag v0.1.0-alpha
+   git tag v0.1.1-alpha
    git push origin main --tags
    ```
 

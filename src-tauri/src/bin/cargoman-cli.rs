@@ -79,7 +79,7 @@ fn method_badge(method: &str, color: bool) -> String {
 #[command(
     name = "cargoman-cli",
     // Keep the version string in sync with Cargo.toml / tauri.conf.json / package.json.
-    version = "0.1.0-alpha — In Rust We Trust.",
+    version = "0.1.1-alpha — In Rust We Trust.",
     about = "Cargoman CLI — run and inspect API collections from the terminal",
     long_about = "Cargoman CLI — run and inspect API collections from the terminal.\n\n\
         Collections can be referenced by name or ID from Cargoman's local SQLite database,\n\
