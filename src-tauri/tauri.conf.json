@@ -45,7 +45,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PASTE_PUBLIC_KEY_HERE",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU0MTgyMzY5NzFEODM4RjQKUldUME9OaHhhU01ZVkJSOWxBMFlteXljcG93RWtxckxQSE96Ujh1YUlUakRBV3docEtjckhlbFgK",
       "endpoints": [
         "https://github.com/thecoderacer/cargoman/releases/latest/download/latest.json"
       ]
