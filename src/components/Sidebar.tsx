@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileJson, FolderPlus, Import, Plus, Search, Terminal, Trash2 } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowUpDown,
+  ArrowUpZA,
+  Check,
+  ChevronsDownUp,
+  FileJson,
+  FolderPlus,
+  Import,
+  Plus,
+  Search,
+  Terminal,
+  Trash2,
+} from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { toast } from "sonner";
@@ -16,6 +29,7 @@ import { api } from "@/lib/tauri";
 import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
+import { useTree } from "@/store/tree";
 import { CollectionTree } from "./CollectionTree";
 import { HistoryList } from "./HistoryList";
 import { ImportCurlDialog } from "./ImportCurlDialog";
@@ -34,6 +48,19 @@ export function Sidebar() {
   const [dragActive, setDragActive] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const trashCount = useData((s) => s.trash.length);
+
+  const collections = useData((s) => s.collections);
+  const folders = useData((s) => s.folders);
+  const collapsed = useTree((s) => s.collapsed);
+  const sortMode = useTree((s) => s.sortMode);
+  const setSortMode = useTree((s) => s.setSortMode);
+  const setCollapsed = useTree((s) => s.setCollapsed);
+
+  const collapseAll = () =>
+    setCollapsed(() => new Set([...collections.map((c) => c.id), ...folders.map((f) => f.id)]));
+  const allCollapsed =
+    collections.every((c) => collapsed.has(c.id)) && folders.every((f) => collapsed.has(f.id));
+  const canCollapse = !search.trim() && !allCollapsed;
 
   const asideRef = useRef<HTMLElement>(null);
 
@@ -172,8 +199,8 @@ export function Sidebar() {
         onValueChange={(v) => setTab(v as "collections" | "history")}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="px-2 pb-2">
-          <TabsList className="grid h-8 w-full grid-cols-2 items-center gap-1 rounded-lg border border-border bg-muted/70 p-1">
+        <div className="flex items-center gap-1.5 px-2 pb-2">
+          <TabsList className="grid h-8 flex-1 grid-cols-2 items-center gap-1 rounded-lg border border-border bg-muted/70 p-1">
             <TabsTrigger
               value="collections"
               className="flex h-full items-center justify-center rounded-md px-3 py-0 text-xs font-medium leading-none"
@@ -187,6 +214,55 @@ export function Sidebar() {
               History
             </TabsTrigger>
           </TabsList>
+          {tab === "collections" && (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8 shrink-0"
+                    title="Sort collections"
+                  >
+                    {sortMode === "default" ? (
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                    ) : sortMode === "az" ? (
+                      <ArrowDownAZ className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowUpZA className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[190px]">
+                  <DropdownMenuItem onClick={() => setSortMode("default")}>
+                    <ArrowUpDown className="mr-2 h-3.5 w-3.5" />
+                    <span>Default Order</span>
+                    {sortMode === "default" && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSortMode("az")}>
+                    <ArrowDownAZ className="mr-2 h-3.5 w-3.5" />
+                    <span>Name (A → Z)</span>
+                    {sortMode === "az" && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSortMode("za")}>
+                    <ArrowUpZA className="mr-2 h-3.5 w-3.5" />
+                    <span>Name (Z → A)</span>
+                    {sortMode === "za" && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-8 w-8 shrink-0"
+                title="Collapse All"
+                disabled={!canCollapse}
+                onClick={collapseAll}
+              >
+                <ChevronsDownUp className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          )}
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-1">
           {tab === "collections" ? (
