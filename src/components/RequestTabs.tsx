@@ -1,20 +1,43 @@
 import { useEffect, useRef } from "react";
-import { Plus, X } from "lucide-react";
-import { useTabs } from "@/store/tabs";
+import { Columns2, Plus, X } from "lucide-react";
+import { useTabs, countPanes, type Pane, type SplitAction } from "@/store/tabs";
 import { cn } from "@/lib/utils";
 import { MethodBadge } from "./MethodBadge";
+import { KbdShortcut } from "./KbdShortcut";
 import {
   InlineEditableText,
   type InlineEditableTextHandle,
 } from "./InlineEditableText";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 
-export function RequestTabs() {
+const SPLIT_ACTIONS: { action: SplitAction; label: string; keys: string[] }[] = [
+  { action: "right", label: "Split Right", keys: ["⌘", "K", "→"] },
+  { action: "left", label: "Split Left", keys: ["⌘", "K", "←"] },
+  { action: "up", label: "Split Up", keys: ["⌘", "K", "↑"] },
+  { action: "down", label: "Split Down", keys: ["⌘", "K", "↓"] },
+];
+
+export function RequestTabs({ pane }: { pane: Pane }) {
   const tabs = useTabs((s) => s.tabs);
-  const activeTabId = useTabs((s) => s.activeTabId);
   const setActive = useTabs((s) => s.setActive);
   const closeTab = useTabs((s) => s.closeTab);
   const newTab = useTabs((s) => s.newTab);
   const renameTab = useTabs((s) => s.renameTab);
+  const splitOpen = useTabs((s) => countPanes(s.root) > 1);
 
   const renameRefs = useRef(new Map<string, InlineEditableTextHandle>());
   const clickTimer = useRef<number | null>(null);
@@ -50,50 +73,90 @@ export function RequestTabs() {
     else renameRefs.current.delete(tabId);
   };
 
-  if (tabs.length === 0) {
-    return (
-      <div className="flex h-9 shrink-0 items-center justify-center gap-1 border-b border-border text-xs text-muted-foreground">
-        No open requests — press <kbd className="rounded bg-elevated px-1 font-mono">⌘N</kbd> to start
-      </div>
-    );
-  }
+  const runSplit = (action: SplitAction) => useTabs.getState().splitPane(pane.id, action);
+
+  const drafts = pane.tabIds
+    .map((id) => tabs.find((t) => t.tabId === id))
+    .filter((t): t is NonNullable<typeof t> => !!t);
 
   return (
     <div className="flex h-9 shrink-0 items-end overflow-x-auto border-b border-border bg-background">
-      {tabs.map((t) => {
-        const active = t.tabId === activeTabId;
+      {drafts.map((t) => {
+        const active = t.tabId === pane.activeTabId;
         return (
-          <div
-            key={t.tabId}
-            onClick={() => scheduleClick(() => setActive(t.tabId))}
-            onDoubleClick={() => startRename(t.tabId)}
-            className={cn(
-              "group flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-r border-border px-3 text-xs",
-              active ? "border-b-2 border-b-primary bg-surface" : "hover:bg-elevated",
-            )}
-          >
-            <MethodBadge method={t.method} className="text-[10px]" />
-            <InlineEditableText
-              ref={renameRef(t.tabId)}
-              value={t.name}
-              onCommit={(v) => renameTab(t.tabId, v)}
-              className={cn("max-w-[150px] truncate", t.dirty && "italic")}
-            />
-            {t.dirty && <span className="text-primary">•</span>}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                closeTab(t.tabId);
-              }}
-              className="ml-1 opacity-0 group-hover:opacity-100"
-            >
-              <X className="h-3 w-3 text-muted-foreground" />
-            </button>
-          </div>
+          <ContextMenu key={t.tabId}>
+            <ContextMenuTrigger asChild>
+              <div
+                onClick={() => scheduleClick(() => setActive(t.tabId))}
+                onDoubleClick={() => startRename(t.tabId)}
+                className={cn(
+                  "group flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-r border-border px-3 text-xs",
+                  active ? "border-b-2 border-b-primary bg-surface" : "hover:bg-elevated",
+                )}
+              >
+                <MethodBadge method={t.method} className="text-[10px]" />
+                <InlineEditableText
+                  ref={renameRef(t.tabId)}
+                  value={t.name}
+                  onCommit={(v) => renameTab(t.tabId, v)}
+                  className={cn("max-w-[150px] truncate", t.dirty && "italic")}
+                />
+                {t.dirty && <span className="text-primary">•</span>}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeTab(t.tabId);
+                  }}
+                  className="ml-1 opacity-0 group-hover:opacity-100"
+                >
+                  <X className="h-3 w-3 text-muted-foreground" />
+                </button>
+              </div>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-44">
+              {SPLIT_ACTIONS.map((s) => (
+                <ContextMenuItem key={s.action} onClick={() => runSplit(s.action)}>
+                  <span>{s.label}</span>
+                  <KbdShortcut keys={s.keys} className="ml-auto" />
+                </ContextMenuItem>
+              ))}
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => useTabs.getState().closePane(pane.id)}
+              >
+                Close Pane
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
         );
       })}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            title="Split Editor"
+            className={cn(
+              "flex h-9 w-8 shrink-0 items-center justify-center",
+              splitOpen ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-elevated",
+            )}
+          >
+            <Columns2 className="h-3.5 w-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuLabel className="text-[11px]">Split Editor</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {SPLIT_ACTIONS.map((s) => (
+            <DropdownMenuItem key={s.action} onClick={() => runSplit(s.action)}>
+              <span>{s.label}</span>
+              <KbdShortcut keys={s.keys} className="ml-auto" />
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <button
         onClick={newTab}
+        title="New Request (⌘ N)"
         className="flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground hover:bg-elevated"
       >
         <Plus className="h-3.5 w-3.5" />

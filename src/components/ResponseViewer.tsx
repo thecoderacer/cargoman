@@ -3,6 +3,7 @@ import { Check, ChevronsDownUp, ChevronsUpDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
+import { useActiveTabId } from "@/lib/pane-context";
 import { formatBytes, formatDuration, statusColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CodeView } from "./CodeView";
@@ -20,9 +21,9 @@ function isJson(text: string): boolean {
 }
 
 export function ResponseViewer() {
-  const activeTabId = useTabs((s) => s.activeTabId);
-  const response = useTabs((s) => (s.activeTabId ? s.responses[s.activeTabId] : null));
-  const sending = useTabs((s) => (s.activeTabId ? s.sending[s.activeTabId] : false));
+  const activeTabId = useActiveTabId();
+  const response = useTabs((s) => (activeTabId ? s.responses[activeTabId] : null));
+  const sending = useTabs((s) => (activeTabId ? s.sending[activeTabId] : false));
   const [copied, setCopied] = useState(false);
   const prettyEditorRef = useRef<JsonEditorHandle>(null);
 
@@ -102,7 +103,7 @@ export function ResponseViewer() {
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                title="Fold All (⌘⌥[)"
+                title="Fold All (⌘ ⌥ [)"
                 onClick={() => prettyEditorRef.current?.foldAll()}
               >
                 <ChevronsDownUp className="h-3.5 w-3.5" />
@@ -111,7 +112,7 @@ export function ResponseViewer() {
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                title="Unfold All (⌘⌥])"
+                title="Unfold All (⌘ ⌥ ])"
                 onClick={() => prettyEditorRef.current?.unfoldAll()}
               >
                 <ChevronsUpDown className="h-3.5 w-3.5" />

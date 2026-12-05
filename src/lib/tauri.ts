@@ -10,6 +10,7 @@ import type {
   ImportSummary,
   ParsedCurl,
   RequestItem,
+  TrashEntry,
 } from "./types";
 
 // NOTE: top-level command *arguments* use camelCase (Tauri converts snake_case
@@ -27,7 +28,7 @@ export const api = {
     invoke<Collection>("create_collection", { name, description }),
   renameCollection: (id: string, name: string) =>
     invoke<void>("rename_collection", { id, name }),
-  deleteCollection: (id: string) => invoke<void>("delete_collection", { id }),
+  trashCollection: (id: string) => invoke<TrashEntry>("trash_collection", { id }),
 
   // Folders
   listFolders: (collectionId: string) =>
@@ -35,7 +36,7 @@ export const api = {
   createFolder: (collectionId: string, parentFolderId: string | null, name: string) =>
     invoke<Folder>("create_folder", { collectionId, parentFolderId, name }),
   renameFolder: (id: string, name: string) => invoke<void>("rename_folder", { id, name }),
-  deleteFolder: (id: string) => invoke<void>("delete_folder", { id }),
+  trashFolder: (id: string) => invoke<TrashEntry>("trash_folder", { id }),
 
   // Requests
   listRequests: (collectionId: string) =>
@@ -95,7 +96,7 @@ export const api = {
       newSortOrder,
     }),
   duplicateRequest: (id: string) => invoke<RequestItem | null>("duplicate_request", { id }),
-  deleteRequest: (id: string) => invoke<void>("delete_request", { id }),
+  trashRequest: (id: string) => invoke<TrashEntry>("trash_request", { id }),
 
   // Environments
   listEnvironments: () => invoke<Environment[]>("list_environments"),
@@ -110,6 +111,12 @@ export const api = {
   listHistory: () => invoke<HistoryEntry[]>("list_history"),
   clearHistory: () => invoke<void>("clear_history"),
   deleteHistory: (id: string) => invoke<void>("delete_history", { id }),
+
+  // Trash
+  listTrash: () => invoke<TrashEntry[]>("list_trash"),
+  restoreTrashItem: (id: string) => invoke<void>("restore_trash_item", { id }),
+  deleteTrashItem: (id: string) => invoke<void>("delete_trash_item", { id }),
+  emptyTrash: () => invoke<void>("empty_trash"),
 
   // Auth
   getParentAuth: (requestId: string) =>

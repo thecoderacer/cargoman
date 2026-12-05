@@ -12,6 +12,7 @@
   <a href="https://github.com/thecoderacer/cargoman/releases"><img src="https://img.shields.io/github/v/release/thecoderacer/cargoman?label=release&color=3B82F6" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-10B981" alt="License" /></a>
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/built%20with-Tauri%20v2%20%26%20Rust-34D399" alt="Built with Tauri v2 & Rust" /></a>
+  <a href="https://ko-fi.com/thecoderacer"><img src="https://img.shields.io/badge/Ko--fi-Support%20Cargoman-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi" /></a>
 </p>
 
 > ⚠️ **Alpha notice** — Cargoman is early-stage software (`v0.1.1-alpha`). The auto-updater is wired up but ships unsigned until a release signing key is configured, and the `cargoman-cli` companion is under active development. Use it, break it, and [open issues](https://github.com/thecoderacer/cargoman/issues).
@@ -165,6 +166,16 @@ This produces `Cargoman.app` and the `.dmg` under `src-tauri/target/release/bund
    git tag v0.1.1-alpha
    git push origin main --tags
    ```
+
+---
+
+## ☕ Support
+
+If Cargoman saves you time, consider supporting its ongoing development:
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Cargoman-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/thecoderacer)
+
+Every contribution helps keep Cargoman fast, maintained, and free.
 
 ---
 

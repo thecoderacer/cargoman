@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileJson, FolderPlus, Import, Plus, Search, Terminal } from "lucide-react";
+import { FileJson, FolderPlus, Import, Plus, Search, Terminal, Trash2 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ import { CollectionTree } from "./CollectionTree";
 import { HistoryList } from "./HistoryList";
 import { ImportCurlDialog } from "./ImportCurlDialog";
 import { PromptDialog } from "./PromptDialog";
+import { TrashModal } from "./TrashModal";
+import { KbdShortcut } from "./KbdShortcut";
 
 export function Sidebar() {
   const newTab = useTabs((s) => s.newTab);
@@ -30,6 +32,8 @@ export function Sidebar() {
   const [newCollectionOpen, setNewCollectionOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const trashCount = useData((s) => s.trash.length);
 
   const asideRef = useRef<HTMLElement>(null);
 
@@ -121,7 +125,7 @@ export function Sidebar() {
   return (
     <aside ref={asideRef} className="relative flex h-full w-full flex-col border-r border-border bg-background">
       <div className="flex items-center gap-1 p-2">
-        <Button size="sm" className="flex-1" onClick={() => newTab()}>
+        <Button size="sm" className="h-7 flex-1 text-xs" onClick={() => newTab()}>
           <Plus className="mr-1 h-3.5 w-3.5" /> New Request
         </Button>
         <Button
@@ -169,11 +173,17 @@ export function Sidebar() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <div className="px-2 pb-2">
-          <TabsList className="w-full grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/70 p-1">
-            <TabsTrigger value="collections" className="w-full flex-1 justify-center text-center">
+          <TabsList className="grid h-8 w-full grid-cols-2 items-center gap-1 rounded-lg border border-border bg-muted/70 p-1">
+            <TabsTrigger
+              value="collections"
+              className="flex h-full items-center justify-center rounded-md px-3 py-0 text-xs font-medium leading-none"
+            >
               Collections
             </TabsTrigger>
-            <TabsTrigger value="history" className="w-full flex-1 justify-center text-center">
+            <TabsTrigger
+              value="history"
+              className="flex h-full items-center justify-center rounded-md px-3 py-0 text-xs font-medium leading-none"
+            >
               History
             </TabsTrigger>
           </TabsList>
@@ -187,12 +197,23 @@ export function Sidebar() {
         </div>
       </Tabs>
 
-      <div className="flex shrink-0 items-center justify-end border-t border-border px-2 py-1">
+      <div className="flex shrink-0 items-center justify-between border-t border-border px-2 py-1">
+        <button
+          onClick={() => setTrashOpen(true)}
+          className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"
+        >
+          <Trash2 className="h-3 w-3" /> Trash
+          {trashCount > 0 && (
+            <span className="rounded-full bg-muted px-1.5 py-px font-mono text-[9px] text-muted-foreground">
+              {trashCount}
+            </span>
+          )}
+        </button>
         <button
           onClick={() => useUi.getState().setShortcutsOpen(true)}
-          className="text-[10px] text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"
         >
-          ⌘/ Shortcuts
+          <KbdShortcut keys={["⌘", "/"]} /> Shortcuts
         </button>
       </div>
 
@@ -211,6 +232,7 @@ export function Sidebar() {
         onSubmit={(name) => createCollection(name)}
       />
       <ImportCurlDialog open={importOpen} onOpenChange={setImportOpen} />
+      <TrashModal open={trashOpen} onOpenChange={setTrashOpen} />
     </aside>
   );
 }

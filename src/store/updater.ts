@@ -12,6 +12,8 @@ interface UpdaterState {
   progress: number;
   modalOpen: boolean;
   error: string | null;
+  /** Set once per session so the "Ready for update" toast never fires twice. */
+  updateToastShown: boolean;
 
   setModalOpen: (open: boolean) => void;
   checkForUpdates: (opts?: { silent?: boolean }) => Promise<void>;
@@ -24,6 +26,7 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
   progress: 0,
   modalOpen: false,
   error: null,
+  updateToastShown: false,
 
   setModalOpen: (open) => set({ modalOpen: open }),
 
@@ -37,6 +40,18 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
       const update = await check();
       if (update) {
         set({ update, status: "available", progress: 0 });
+        // Notify once per session; the header badge stays as the persistent indicator.
+        if (!get().updateToastShown) {
+          set({ updateToastShown: true });
+          toast("Ready for update", {
+            description: `Cargoman v${update.version} is ready to install`,
+            action: {
+              label: "Update & Restart",
+              onClick: () => get().downloadAndInstall(),
+            },
+            duration: 15000,
+          });
+        }
         if (!silent) set({ modalOpen: true });
       } else {
         set({ update: null, status: "up-to-date" });
@@ -51,8 +66,10 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
 
   downloadAndInstall: async () => {
     const update = get().update;
-    if (!update) return;
+    if (!update || get().status === "downloading") return;
     set({ status: "downloading", progress: 0, error: null });
+
+    const toastId = toast.loading("Downloading update…");
     try {
       let total: number | undefined;
       let downloaded = 0;
@@ -63,16 +80,20 @@ export const useUpdater = create<UpdaterState>((set, get) => ({
         } else if (event.event === "Progress") {
           downloaded += event.data.chunkLength;
           if (total) {
-            set({ progress: Math.min(100, Math.round((downloaded / total) * 100)) });
+            const pct = Math.min(100, Math.round((downloaded / total) * 100));
+            set({ progress: pct });
+            toast.loading(`Downloading update… ${pct}%`, { id: toastId });
           }
         } else if (event.event === "Finished") {
           set({ progress: 100 });
+          toast.loading("Installing update…", { id: toastId });
         }
       });
+      toast.success("Update installed — relaunching", { id: toastId });
       await relaunch();
     } catch (e) {
       set({ status: "available", error: String(e) });
-      toast.error(`Update failed: ${String(e)}`);
+      toast.error(`Update failed: ${String(e)}`, { id: toastId });
     }
   },
 }));

@@ -8,37 +8,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { applyCurl } from "@/lib/curl";
-import { buildVariableMap, resolvePreview } from "@/lib/variables";
-import type { Variable } from "@/lib/types";
+import { resolveSegmented, segmentVariables } from "@/lib/variables";
+import { useVariables } from "@/lib/useVariables";
+import { useActiveDraft } from "@/lib/pane-context";
+import { HighlightedInput } from "./HighlightedInput";
+import { VariableText } from "./VariableText";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
-function parse(json?: string): Variable[] {
-  try {
-    return json ? (JSON.parse(json) as Variable[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 export function UrlBar({ onSend }: { onSend: () => void }) {
-  const draft = useTabs((s) => s.tabs.find((t) => t.tabId === s.activeTabId) ?? null);
+  const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
-  const environments = useData((s) => s.environments);
-  const activeEnvironmentId = useData((s) => s.activeEnvironmentId);
+  const vars = useVariables();
 
   if (!draft) return null;
 
-  const global = environments.find((e) => e.is_global);
-  const active = activeEnvironmentId
-    ? environments.find((e) => e.id === activeEnvironmentId)
-    : undefined;
-  const vars = buildVariableMap(parse(global?.variables_json), parse(active?.variables_json));
-  const resolved = resolvePreview(draft.url, vars);
   const hasVars = draft.url.includes("{{");
 
   const handlePaste = async (e: React.ClipboardEvent) => {
@@ -69,16 +56,15 @@ export function UrlBar({ onSend }: { onSend: () => void }) {
             ))}
           </SelectContent>
         </Select>
-        <input
+        <HighlightedInput
           value={draft.url}
+          onChange={(url) => updateActive({ url })}
+          segments={segmentVariables(draft.url, vars)}
           data-url-input
-          onChange={(e) => updateActive({ url: e.target.value })}
           onPaste={handlePaste}
           placeholder="Enter request URL — or paste a curl command"
-          spellCheck={false}
-          autoCapitalize="none"
-          autoCorrect="off"
-          className="h-8 min-w-0 flex-1 rounded-md border border-input bg-elevated px-3 font-mono text-xs text-foreground outline-none focus:border-primary"
+          className="h-8 min-w-0 flex-1 rounded-md border border-input bg-elevated focus-within:border-primary"
+          textClassName="px-3 font-mono text-xs"
         />
         <Button size="sm" className="h-8 gap-1.5" onClick={onSend}>
           <Send className="h-3.5 w-3.5" /> Send
@@ -86,7 +72,11 @@ export function UrlBar({ onSend }: { onSend: () => void }) {
       </div>
       {hasVars && (
         <div className="mt-1.5 truncate font-mono text-[10px] text-muted-foreground">
-          → {resolved}
+          →{" "}
+          <VariableText
+            segments={resolveSegmented(draft.url, vars)}
+            className="whitespace-nowrap"
+          />
         </div>
       )}
     </div>

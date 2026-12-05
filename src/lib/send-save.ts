@@ -1,0 +1,76 @@
+import { toast } from "sonner";
+import { useTabs, type RequestDraft } from "@/store/tabs";
+import { useData } from "@/store/data";
+import { useUi } from "@/store/ui";
+import { api } from "@/lib/tauri";
+import type { HttpRequestInput } from "@/lib/types";
+
+function bodyContent(draft: RequestDraft) {
+  const body = draft.body;
+  if (body.body_type === "json") return body.raw;
+  if (body.body_type === "form") return JSON.stringify(body.form_fields);
+  return "";
+}
+
+export async function sendDraft(draft: RequestDraft) {
+  if (!draft.url.trim()) {
+    toast.warning("Enter a request URL first");
+    return;
+  }
+  useTabs.getState().setSending(draft.tabId, true);
+  try {
+    const input: HttpRequestInput = {
+      method: draft.method,
+      url: draft.url,
+      headers: draft.headers,
+      query_params: draft.queryParams,
+      body: draft.body,
+      auth: draft.auth,
+      environment_id: useData.getState().activeEnvironmentId,
+      timeout_ms: 30000,
+      verify_ssl: draft.verifySsl,
+    };
+    const resp = await api.executeHttpRequest(input);
+    useTabs.getState().setResponse(draft.tabId, resp);
+  } catch (e) {
+    useTabs.getState().setResponse(draft.tabId, {
+      status_code: null,
+      status_text: "",
+      headers: [],
+      body: "",
+      pretty_body: "",
+      size_bytes: 0,
+      duration_ms: 0,
+      error: String(e),
+      missing_variables: [],
+    });
+  } finally {
+    useTabs.getState().setSending(draft.tabId, false);
+    useData.getState().refreshHistory().catch(() => {});
+  }
+}
+
+export async function saveDraft(draft: RequestDraft) {
+  if (draft.requestId) {
+    try {
+      await api.updateRequest({
+        id: draft.requestId,
+        name: draft.name,
+        method: draft.method,
+        url: draft.url,
+        queryParamsJson: JSON.stringify(draft.queryParams),
+        headersJson: JSON.stringify(draft.headers),
+        bodyType: draft.body.body_type,
+        bodyContent: bodyContent(draft),
+        authJson: JSON.stringify(draft.auth),
+      });
+      useTabs.getState().setClean(draft.tabId);
+      await useData.getState().refreshCollections();
+      toast.success("Request saved");
+    } catch (e) {
+      toast.error(String(e));
+    }
+  } else {
+    useUi.getState().requestSaveAs(draft);
+  }
+}

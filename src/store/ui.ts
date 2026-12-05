@@ -1,15 +1,20 @@
 import { create } from "zustand";
+import type { RequestDraft } from "./tabs";
 
 interface UiState {
   shortcutsOpen: boolean;
   envManagerOpen: boolean;
   snippetOpen: boolean;
   aboutOpen: boolean;
+  saveOpen: boolean;
+  saveDraft: RequestDraft | null;
   setShortcutsOpen: (open: boolean) => void;
   toggleShortcuts: () => void;
   setEnvManagerOpen: (open: boolean) => void;
   setSnippetOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
+  setSaveOpen: (open: boolean) => void;
+  requestSaveAs: (draft: RequestDraft) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -17,9 +22,13 @@ export const useUi = create<UiState>((set) => ({
   envManagerOpen: false,
   snippetOpen: false,
   aboutOpen: false,
+  saveOpen: false,
+  saveDraft: null,
   setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   toggleShortcuts: () => set((s) => ({ shortcutsOpen: !s.shortcutsOpen })),
   setEnvManagerOpen: (open) => set({ envManagerOpen: open }),
   setSnippetOpen: (open) => set({ snippetOpen: open }),
   setAboutOpen: (open) => set({ aboutOpen: open }),
+  setSaveOpen: (open) => set({ saveOpen: open }),
+  requestSaveAs: (draft) => set({ saveDraft: draft, saveOpen: true }),
 }));

@@ -294,3 +294,16 @@ pub struct HistoryEntry {
     pub request_snapshot_json: String,
     pub created_at: String,
 }
+
+/// A soft-deleted item in Trash. Only metadata is surfaced to the frontend;
+/// the full serialized payload lives in the `trash` table in SQLite.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrashEntry {
+    pub id: String,
+    /// "collection" | "folder" | "request"
+    pub item_type: String,
+    pub name: String,
+    /// Human-readable original location, e.g. "MileApp / Tasks".
+    pub parent_path: String,
+    pub deleted_at: String,
+}

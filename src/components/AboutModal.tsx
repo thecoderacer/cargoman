@@ -1,4 +1,4 @@
-import { BookOpen, ExternalLink } from "lucide-react";
+import { BookOpen, Coffee, ExternalLink } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +39,12 @@ export function AboutModal() {
             className="flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline"
           >
             <BookOpen className="h-3.5 w-3.5" /> Documentation
+          </button>
+          <button
+            onClick={() => openExternal("https://ko-fi.com/thecoderacer")}
+            className="flex items-center gap-1.5 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            <Coffee className="h-3.5 w-3.5" /> Support on Ko-fi
           </button>
           <a
             href={REPO}

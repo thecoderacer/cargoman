@@ -44,6 +44,7 @@ import type {
   HttpRequestInput,
   RequestBody,
   RequestItem,
+  TrashEntry,
 } from "@/lib/types";
 import { MethodBadge } from "./MethodBadge";
 import { ConfirmDialog, PromptDialog } from "./PromptDialog";
@@ -52,6 +53,23 @@ import {
   InlineEditableText,
   type InlineEditableTextHandle,
 } from "./InlineEditableText";
+
+async function trashWithUndo(entryPromise: Promise<TrashEntry>) {
+  try {
+    const entry = await entryPromise;
+    toast("Moved to Trash", {
+      description: entry.name,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          useData.getState().restoreTrashItem(entry.id);
+        },
+      },
+    });
+  } catch (e) {
+    toast.error(`Delete failed: ${String(e)}`);
+  }
+}
 
 type Prompt =
   | { kind: "newCollection" }
@@ -70,8 +88,7 @@ function safeParse<T>(json: string, fallback: T): T {
     return JSON.parse(json) as T;
   } catch {
     return fallback;
-  }
-}
+  }}
 
 function requestToInput(r: RequestItem): HttpRequestInput {
   const body: RequestBody =
@@ -479,8 +496,8 @@ export function CollectionTree({ search }: { search: string }) {
           onClick={() =>
             setConfirm({
               title: "Delete request?",
-              description: `"${r.name}" will be permanently deleted.`,
-              action: () => useData.getState().deleteRequest(r.id),
+              description: `"${r.name}" will be moved to Trash.`,
+              action: () => trashWithUndo(useData.getState().deleteRequest(r.id)),
             })
           }
         >
@@ -577,8 +594,8 @@ export function CollectionTree({ search }: { search: string }) {
                 onClick={() =>
                   setConfirm({
                     title: "Delete folder?",
-                    description: `"${f.name}" and its contents will be deleted.`,
-                    action: () => useData.getState().deleteFolder(f.id),
+                    description: `"${f.name}" and its contents will be moved to Trash.`,
+                    action: () => trashWithUndo(useData.getState().deleteFolder(f.id)),
                   })
                 }
               >
@@ -679,7 +696,7 @@ export function CollectionTree({ search }: { search: string }) {
                   <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
                 </ContextMenuItem>
                 <ContextMenuSub>
-                  <ContextMenuSubTrigger className="w-full whitespace-nowrap">
+                  <ContextMenuSubTrigger className="w-full gap-2 whitespace-nowrap">
                     <Download className="mr-2 h-3.5 w-3.5" /> Export
                   </ContextMenuSubTrigger>
                   <ContextMenuSubContent className="min-w-[190px]">
@@ -698,8 +715,8 @@ export function CollectionTree({ search }: { search: string }) {
                   onClick={() =>
                     setConfirm({
                       title: "Delete collection?",
-                      description: `"${c.name}" and all its requests will be deleted.`,
-                      action: () => useData.getState().deleteCollection(c.id),
+                      description: `"${c.name}" and all its requests will be moved to Trash.`,
+                      action: () => trashWithUndo(useData.getState().deleteCollection(c.id)),
                     })
                   }
                 >

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Code, Search } from "lucide-react";
+import { Code, Coffee, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { KbdShortcut } from "./KbdShortcut";
 import { openExternal } from "@/lib/openExternal";
 import { useUi } from "@/store/ui";
 
@@ -59,14 +60,6 @@ const SHORTCUTS: ShortcutDef[] = [
   { action: "Generate Code Snippet", category: "Editing & View", chords: [["⌘", "⇧", "C"]] },
   { action: "Open Keyboard Shortcuts Help", category: "Editing & View", chords: [["⌘", "/"]] },
 ];
-
-function Kbd({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground">
-      {children}
-    </kbd>
-  );
-}
 
 export function ShortcutsDialog() {
   const open = useUi((s) => s.shortcutsOpen);
@@ -123,9 +116,7 @@ export function ShortcutsDialog() {
                               {i > 0 && (
                                 <span className="text-[10px] text-muted-foreground">or</span>
                               )}
-                              {chord.map((k) => (
-                                <Kbd key={k}>{k}</Kbd>
-                              ))}
+                              <KbdShortcut keys={chord} />
                             </span>
                           ))}
                           {s.note && (
@@ -164,6 +155,12 @@ export function ShortcutsDialog() {
           >
             Built by @thecoderacer
           </a>
+          <button
+            onClick={() => openExternal("https://ko-fi.com/thecoderacer")}
+            className="flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            <Coffee className="h-3 w-3" /> Support on Ko-fi
+          </button>
         </div>
       </DialogContent>
     </Dialog>
