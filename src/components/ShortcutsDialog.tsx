@@ -151,7 +151,7 @@ export function ShortcutsDialog() {
             <Code className="h-3.5 w-3.5" />
             In Rust We Trust
             <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-              v0.0.1 Alpha
+              v0.1.0-alpha
             </span>
           </span>
           <a

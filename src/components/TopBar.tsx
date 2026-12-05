@@ -16,6 +16,7 @@ import {
 import { useData } from "@/store/data";
 import { useTheme } from "@/store/theme";
 import { useUi } from "@/store/ui";
+import { useUpdater } from "@/store/updater";
 import { EnvironmentManager } from "./EnvironmentManager";
 
 function ThemeSwitcher() {
@@ -52,6 +53,9 @@ export function TopBar() {
   const envManagerOpen = useUi((s) => s.envManagerOpen);
   const setEnvManagerOpen = useUi((s) => s.setEnvManagerOpen);
   const setShortcutsOpen = useUi((s) => s.setShortcutsOpen);
+  const update = useUpdater((s) => s.update);
+  const updateStatus = useUpdater((s) => s.status);
+  const setUpdateModalOpen = useUpdater((s) => s.setModalOpen);
 
   const userEnvs = environments.filter((e) => !e.is_global);
 
@@ -92,6 +96,15 @@ export function TopBar() {
           <CircleHelp className="h-3.5 w-3.5" />
         </Button>
         <ThemeSwitcher />
+        {update && updateStatus === "available" && (
+          <button
+            onClick={() => setUpdateModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-elevated px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            Update v{update.version}
+          </button>
+        )}
       </div>
       <EnvironmentManager open={envManagerOpen} onOpenChange={setEnvManagerOpen} />
     </header>

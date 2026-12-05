@@ -418,6 +418,60 @@ pub fn export_collection_postman(
     crate::postman_import::export_collection(&conn, &collection_id, &file_path)
 }
 
+// ---------------------------------------------------------------------------
+// CLI companion
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn install_cli_to_path() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("Failed to locate the app bundle directory")?;
+
+    // Look for the cargoman-cli binary: next to the main binary (dev + bundled
+    // sidecar) and in the macOS bundle Resources dir.
+    let mut candidates = vec![dir.join("cargoman-cli"), dir.join("binaries").join("cargoman-cli")];
+    if let Some(resources) = dir.parent().map(|p| p.join("Resources")) {
+        candidates.push(resources.join("cargoman-cli"));
+        candidates.push(resources.join("binaries").join("cargoman-cli"));
+    }
+
+    let src = candidates.iter().find(|p| p.is_file()).ok_or_else(|| {
+        "cargoman-cli binary not found. Build it with `cargo build --bin cargoman-cli` first.".to_string()
+    })?;
+
+    let dest = std::path::PathBuf::from("/usr/local/bin/cargoman-cli");
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+    }
+    let _ = std::fs::remove_file(&dest);
+
+    #[cfg(unix)]
+    {
+        if std::os::unix::fs::symlink(src, &dest).is_ok() {
+            return Ok(dest.display().to_string());
+        }
+    }
+    std::fs::copy(src, &dest).map_err(|e| format!("Failed to install CLI: {e}"))?;
+    Ok(dest.display().to_string())
+}
+
+#[tauri::command]
+pub fn uninstall_cli_from_path() -> Result<String, String> {
+    let dest = std::path::PathBuf::from("/usr/local/bin/cargoman-cli");
+    match std::fs::symlink_metadata(&dest) {
+        Ok(_) => {
+            std::fs::remove_file(&dest)
+                .map_err(|e| format!("Failed to remove {}: {e}", dest.display()))?;
+            Ok(format!("Removed {}", dest.display()))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err("cargoman-cli is not installed in /usr/local/bin".to_string())
+        }
+        Err(e) => Err(format!("Failed to inspect {}: {e}", dest.display())),
+    }
+}
+
 #[tauri::command]
 pub async fn fetch_oauth2_token(
     state: State<'_, AppState>,

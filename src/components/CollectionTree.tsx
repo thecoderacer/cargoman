@@ -27,6 +27,9 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useData } from "@/store/data";
@@ -406,6 +409,15 @@ export function CollectionTree({ search }: { search: string }) {
     }
   };
 
+  const copyCliCommand = async (command: string) => {
+    try {
+      await navigator.clipboard.writeText(command);
+      toast.success("CLI command copied");
+    } catch {
+      toast.error("Failed to copy CLI command");
+    }
+  };
+
   const exportCollection = async (c: Collection) => {
     try {
       const path = await save({
@@ -550,6 +562,17 @@ export function CollectionTree({ search }: { search: string }) {
                 <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
               </ContextMenuItem>
               <ContextMenuItem
+                onClick={() => {
+                  const coll = useData.getState().collections.find((x) => x.id === collectionId);
+                  const cmd = coll
+                    ? `cargoman-cli run "${coll.name}" --folder "${f.name}"`
+                    : `cargoman-cli run --folder "${f.name}"`;
+                  copyCliCommand(cmd);
+                }}
+              >
+                <Terminal className="mr-2 h-3.5 w-3.5" /> Copy CLI Command
+              </ContextMenuItem>
+              <ContextMenuItem
                 className="text-destructive focus:text-destructive"
                 onClick={() =>
                   setConfirm({
@@ -597,6 +620,10 @@ export function CollectionTree({ search }: { search: string }) {
     <div className="py-1">
       {collections.filter(collectionMatches).map((c) => {
         const open = isOpen(c.id);
+        // Structured as an array so additional export formats can be appended here.
+        const exportTargets: { label: string; run: () => void }[] = [
+          { label: "Postman Collection v2.1", run: () => exportCollection(c) },
+        ];
         return (
           <div key={c.id} className="group/tree">
             {dropLine(c.id, "above")}
@@ -651,8 +678,20 @@ export function CollectionTree({ search }: { search: string }) {
                 <ContextMenuItem onClick={() => setAuthTarget({ kind: "collection", id: c.id, name: c.name })}>
                   <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
                 </ContextMenuItem>
-                <ContextMenuItem onClick={() => exportCollection(c)}>
-                  <Download className="mr-2 h-3.5 w-3.5" /> Export (Postman v2.1)
+                <ContextMenuSub>
+                  <ContextMenuSubTrigger className="w-full whitespace-nowrap">
+                    <Download className="mr-2 h-3.5 w-3.5" /> Export
+                  </ContextMenuSubTrigger>
+                  <ContextMenuSubContent className="min-w-[190px]">
+                    {exportTargets.map((t) => (
+                      <ContextMenuItem key={t.label} onClick={t.run}>
+                        {t.label}
+                      </ContextMenuItem>
+                    ))}
+                  </ContextMenuSubContent>
+                </ContextMenuSub>
+                <ContextMenuItem onClick={() => copyCliCommand(`cargoman-cli run "${c.name}"`)}>
+                  <Terminal className="mr-2 h-3.5 w-3.5" /> Copy CLI Command
                 </ContextMenuItem>
                 <ContextMenuItem
                   className="text-destructive focus:text-destructive"

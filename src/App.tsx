@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { listen } from "@tauri-apps/api/event";
 import { Code, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,8 @@ import { ResponseViewer } from "@/components/ResponseViewer";
 import { SaveRequestDialog } from "@/components/SaveRequestDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { CodeSnippetDialog } from "@/components/CodeSnippetDialog";
+import { UpdateModal } from "@/components/UpdateModal";
+import { AboutModal } from "@/components/AboutModal";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
 import { UrlBar } from "@/components/UrlBar";
@@ -25,6 +28,7 @@ import { useTabs } from "@/store/tabs";
 import { useTheme } from "@/store/theme";
 import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
+import { useUpdater } from "@/store/updater";
 import type { RequestDraft } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { openExternal } from "@/lib/openExternal";
@@ -74,6 +78,20 @@ function toggleTheme() {
   setPreference(order[(idx + 1) % order.length]);
 }
 
+interface CliResult {
+  ok: boolean;
+  path?: string;
+  error?: string;
+}
+
+function cliResultToast(result: CliResult, verb: string) {
+  if (result.ok) {
+    toast.success(`cargoman-cli ${verb}${result.path ? ` (${result.path})` : ""}`);
+  } else {
+    toast.error(result.error ?? "Operation failed");
+  }
+}
+
 function EmptyWorkspace() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
@@ -89,7 +107,7 @@ function EmptyWorkspace() {
         }}
         className="mt-6 font-mono text-[11px] text-muted-foreground/60 hover:text-muted-foreground"
       >
-        In Rust We Trust · v0.0.1 Alpha · github.com/thecoderacer
+        In Rust We Trust · v0.1.0-alpha · github.com/thecoderacer
       </a>
     </div>
   );
@@ -105,6 +123,45 @@ export default function App() {
       .getState()
       .refresh()
       .catch((e) => console.error(e));
+  }, []);
+
+  // Silent update check ~3s after launch; fails quietly when offline or unsigned.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      useUpdater.getState().checkForUpdates({ silent: true });
+    }, 3000);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Native menu bar events (About, Check for Updates, Keyboard Shortcuts, CLI).
+  useEffect(() => {
+    const unlisteners: Array<() => void> = [];
+    (async () => {
+      try {
+        unlisteners.push(await listen("menu:open-about", () => useUi.getState().setAboutOpen(true)));
+        unlisteners.push(
+          await listen("menu:open-shortcuts", () => useUi.getState().setShortcutsOpen(true)),
+        );
+        unlisteners.push(
+          await listen("menu:check-updates", () =>
+            useUpdater.getState().checkForUpdates({ silent: false }),
+          ),
+        );
+        unlisteners.push(
+          await listen<CliResult>("menu:cli-install-result", (e) =>
+            cliResultToast(e.payload, "installed"),
+          ),
+        );
+        unlisteners.push(
+          await listen<CliResult>("menu:cli-uninstall-result", (e) =>
+            cliResultToast(e.payload, "uninstalled"),
+          ),
+        );
+      } catch {
+        // Running outside a Tauri window (plain web dev) — no menu events.
+      }
+    })();
+    return () => unlisteners.forEach((u) => u());
   }, []);
 
   const send = async () => {
@@ -298,6 +355,8 @@ export default function App() {
       <Toaster position="bottom-right" />
       <ShortcutsDialog />
       <CodeSnippetDialog />
+      <UpdateModal />
+      <AboutModal />
     </TooltipProvider>
   );
 }

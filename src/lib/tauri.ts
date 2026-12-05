@@ -126,4 +126,7 @@ export const api = {
     invoke<ImportSummary>("import_postman_json", { filePath }),
   exportCollectionPostman: (collectionId: string, filePath: string) =>
     invoke<void>("export_collection_postman", { collectionId, filePath }),
+
+  // CLI companion
+  installCliToPath: () => invoke<string>("install_cli_to_path"),
 };

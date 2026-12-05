@@ -295,8 +295,8 @@ fn reconstruct_url(o: &Map<String, Value>) -> String {
     base
 }
 
-fn headers_to_json(header: &Value) -> String {
-    let kvs: Vec<KeyValue> = header
+fn headers_from_postman(header: &Value) -> Vec<KeyValue> {
+    header
         .as_array()
         .cloned()
         .unwrap_or_default()
@@ -313,8 +313,11 @@ fn headers_to_json(header: &Value) -> String {
                 id: String::new(),
             })
         })
-        .collect();
-    serde_json::to_string(&kvs).unwrap_or_else(|_| "[]".to_string())
+        .collect()
+}
+
+fn headers_to_json(header: &Value) -> String {
+    serde_json::to_string(&headers_from_postman(header)).unwrap_or_else(|_| "[]".to_string())
 }
 
 /// Returns `(body_type, body_content)`. Raw bodies are stored as `json` (our
@@ -379,6 +382,131 @@ fn desc_to_string(v: &Value) -> String {
         Value::Object(o) => o.get("content").and_then(|c| c.as_str()).unwrap_or("").to_string(),
         _ => String::new(),
     }
+}
+
+// ---------------------------------------------------------------------------
+// Pure parsers (shared by the GUI importer and `cargoman-cli`)
+// ---------------------------------------------------------------------------
+
+/// A single request extracted from a collection, flattened with its folder path.
+#[derive(Debug, Clone, Default)]
+pub struct ParsedRequest {
+    pub folder_path: Vec<String>,
+    pub name: String,
+    pub method: String,
+    pub url: String,
+    pub query: Vec<KeyValue>,
+    pub headers: Vec<KeyValue>,
+    pub body_type: String,
+    pub body_content: String,
+    pub auth: AuthConfig,
+}
+
+/// A collection parsed into a flat list of requests (auth already resolved).
+#[derive(Debug, Clone, Default)]
+pub struct ParsedCollection {
+    pub name: String,
+    pub description: String,
+    pub variables: Vec<Variable>,
+    pub requests: Vec<ParsedRequest>,
+}
+
+/// Parse a Postman Collection v2.1/v2.0 JSON document into executable requests,
+/// resolving `inherit` auth down the folder chain without touching the database.
+pub fn parse_collection(value: &Value) -> ParsedCollection {
+    let info = value.get("info").and_then(|v| v.as_object());
+    let name = info
+        .and_then(|i| i.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("Collection")
+        .to_string();
+    let description = info
+        .and_then(|i| i.get("description"))
+        .map(desc_to_string)
+        .unwrap_or_default();
+    let variables = value
+        .get("variable")
+        .and_then(|v| v.as_array())
+        .map(|a| variables_from_postman(a))
+        .unwrap_or_default();
+
+    let mut requests = Vec::new();
+    if let Some(items) = value.get("item").and_then(|v| v.as_array()) {
+        collect_items(items, &mut Vec::new(), None, &mut requests);
+    }
+
+    ParsedCollection { name, description, variables, requests }
+}
+
+fn collect_items(
+    items: &[Value],
+    path: &mut Vec<String>,
+    inherited: Option<AuthConfig>,
+    out: &mut Vec<ParsedRequest>,
+) {
+    for item in items {
+        let Some(obj) = item.as_object() else { continue };
+        let name = obj.get("name").and_then(|v| v.as_str()).unwrap_or("Untitled").to_string();
+
+        if let Some(req) = obj.get("request") {
+            let method = req
+                .get("method")
+                .and_then(|v| v.as_str())
+                .unwrap_or("GET")
+                .to_uppercase();
+            let url_val = req.get("url").cloned().unwrap_or(Value::Null);
+            let (url, query) = url_to_parts(&url_val);
+            let headers = req.get("header").map(headers_from_postman).unwrap_or_default();
+            let (body_type, body_content) = req
+                .get("body")
+                .map(body_to_parts)
+                .unwrap_or_else(|| ("none".into(), String::new()));
+
+            let own = req
+                .get("auth")
+                .map(auth_from_postman)
+                .unwrap_or_else(|| AuthConfig { auth_type: "inherit".into(), ..Default::default() });
+            let auth = if is_concrete(&own) {
+                own
+            } else if let Some(a) = &inherited {
+                a.clone()
+            } else {
+                AuthConfig { auth_type: "none".into(), ..Default::default() }
+            };
+
+            out.push(ParsedRequest {
+                folder_path: path.clone(),
+                name,
+                method,
+                url,
+                query,
+                headers,
+                body_type,
+                body_content,
+                auth,
+            });
+        } else if let Some(children) = obj.get("item").and_then(|v| v.as_array()).cloned() {
+            let folder_auth = obj.get("auth").map(auth_from_postman);
+            let next = match folder_auth {
+                Some(fa) if is_concrete(&fa) => Some(fa),
+                _ => inherited.clone(),
+            };
+            path.push(name);
+            collect_items(&children, path, next, out);
+            path.pop();
+        }
+    }
+}
+
+/// Parse a Postman Environment JSON document into `(name, variables)`.
+pub fn parse_environment(value: &Value) -> (String, Vec<Variable>) {
+    let name = value
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Environment")
+        .to_string();
+    let values = value.get("values").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    (name, variables_from_postman(&values))
 }
 
 // ---------------------------------------------------------------------------
