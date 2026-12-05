@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Eye, EyeOff, Globe, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Eye, EyeOff, Globe, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -39,7 +39,6 @@ export function EnvironmentManager({
   const createEnvironment = useData((s) => s.createEnvironment);
   const renameEnvironment = useData((s) => s.renameEnvironment);
   const deleteEnvironment = useData((s) => s.deleteEnvironment);
-  const duplicateEnvironment = useData((s) => s.duplicateEnvironment);
   const updateEnvironmentVariables = useData((s) => s.updateEnvironmentVariables);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,7 +46,6 @@ export function EnvironmentManager({
   const [newEnvOpen, setNewEnvOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Environment | null>(null);
 
-  const renameRefs = useRef(new Map<string, InlineEditableTextHandle>());
   const headerRenameRef = useRef<InlineEditableTextHandle | null>(null);
 
   const selected = environments.find((e) => e.id === selectedId) ?? null;
@@ -86,83 +84,57 @@ export function EnvironmentManager({
       { id: uid(), key: "", value: "", enabled: true, is_secret: false },
     ]);
 
-  const startRename = (id: string) => renameRefs.current.get(id)?.startEdit();
+  const renderItem = (e: Environment) => {
+    if (e.is_global) {
+      return (
+        <div
+          key={e.id}
+          title={e.name}
+          onClick={() => setSelectedId(e.id)}
+          className={cn(
+            "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+            selectedId === e.id
+              ? "bg-background font-medium text-foreground"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          )}
+        >
+          <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{e.name}</span>
+        </div>
+      );
+    }
 
-  const renameRef = (id: string) => (el: InlineEditableTextHandle | null) => {
-    if (el) renameRefs.current.set(id, el);
-    else renameRefs.current.delete(id);
-  };
-
-  const renderItem = (e: Environment) => (
-    <div
-      key={e.id}
-      title={e.name}
-      className={cn(
-        "group/env relative flex w-full max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs hover:bg-elevated",
-        selectedId === e.id && "bg-elevated",
-      )}
-      onClick={() => setSelectedId(e.id)}
-      onDoubleClick={() => !e.is_global && startRename(e.id)}
-    >
-      <span
+    return (
+      <div
+        key={e.id}
+        role="button"
+        tabIndex={0}
+        title={e.name}
+        onClick={() => setSelectedId(e.id)}
         className={cn(
-          "h-1.5 w-1.5 shrink-0 rounded-full",
-          activeEnvironmentId === e.id ? "bg-primary" : "bg-transparent",
+          "group/env grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+          selectedId === e.id
+            ? "bg-background font-medium text-foreground"
+            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
         )}
-      />
-      {e.is_global && <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-      {e.is_global ? (
-        <span className="min-w-0 flex-1 truncate text-left">{e.name}</span>
-      ) : (
-        <InlineEditableText
-          ref={renameRef(e.id)}
-          value={e.name}
-          onCommit={(v) => renameEnvironment(e.id, v)}
-          className="min-w-0 flex-1 truncate text-left"
-        />
-      )}
-      {!e.is_global && (
-        <>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
-            title="Rename"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              startRename(e.id);
-            }}
-          >
-            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
-            title="Duplicate"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              duplicateEnvironment(e.id);
-            }}
-          >
-            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/env:opacity-100 group-focus-within/env:opacity-100"
-            title="Delete"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              setDeleteTarget(e);
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-          </Button>
-        </>
-      )}
-    </div>
-  );
+      >
+        <span className="block min-w-0 truncate" title={e.name}>
+          {e.name}
+        </span>
+        <button
+          type="button"
+          onClick={(ev) => {
+            ev.stopPropagation();
+            setDeleteTarget(e);
+          }}
+          title="Delete environment"
+          className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover/env:opacity-100 focus-visible:opacity-100"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  };
 
   return (
     <>
