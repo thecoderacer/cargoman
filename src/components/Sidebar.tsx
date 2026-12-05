@@ -169,11 +169,17 @@ export function Sidebar() {
         className="flex min-h-0 flex-1 flex-col"
       >
         <div className="px-2 pb-2">
-          <TabsList className="w-full grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/70 p-1">
-            <TabsTrigger value="collections" className="w-full flex-1 justify-center text-center">
+          <TabsList className="grid h-8 w-full grid-cols-2 items-center gap-1 rounded-lg border border-border bg-muted/70 p-1">
+            <TabsTrigger
+              value="collections"
+              className="flex h-full items-center justify-center rounded-md px-3 py-0 text-xs font-medium leading-none"
+            >
               Collections
             </TabsTrigger>
-            <TabsTrigger value="history" className="w-full flex-1 justify-center text-center">
+            <TabsTrigger
+              value="history"
+              className="flex h-full items-center justify-center rounded-md px-3 py-0 text-xs font-medium leading-none"
+            >
               History
             </TabsTrigger>
           </TabsList>

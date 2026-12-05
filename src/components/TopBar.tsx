@@ -71,7 +71,7 @@ export function TopBar() {
           value={activeEnvironmentId ?? "none"}
           onValueChange={(v) => setActiveEnvironment(v === "none" ? null : v)}
         >
-          <SelectTrigger className="h-7 w-44 text-xs">
+          <SelectTrigger size="sm" className="h-7 w-44 text-xs">
             <SelectValue placeholder="No Environment" />
           </SelectTrigger>
           <SelectContent>
