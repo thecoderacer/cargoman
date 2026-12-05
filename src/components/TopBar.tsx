@@ -10,9 +10,11 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { KbdShortcut } from "./KbdShortcut";
 import { useData } from "@/store/data";
 import { useTheme } from "@/store/theme";
 import { useUi } from "@/store/ui";
@@ -69,7 +71,13 @@ export function TopBar() {
         <Globe className="h-3.5 w-3.5 text-muted-foreground" />
         <Select
           value={activeEnvironmentId ?? "none"}
-          onValueChange={(v) => setActiveEnvironment(v === "none" ? null : v)}
+          onValueChange={(v) => {
+            if (v === "__manage__") {
+              setEnvManagerOpen(true);
+              return;
+            }
+            setActiveEnvironment(v === "none" ? null : v);
+          }}
         >
           <SelectTrigger size="sm" className="h-7 w-44 text-xs">
             <SelectValue placeholder="No Environment" />
@@ -81,11 +89,14 @@ export function TopBar() {
                 {e.name}
               </SelectItem>
             ))}
+            <SelectSeparator />
+            <SelectItem value="__manage__">
+              <Settings2 className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+              Manage Environments…
+              <KbdShortcut keys={["⌘", "⇧", "E"]} className="ml-auto" />
+            </SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="sm" className="h-7" onClick={() => setEnvManagerOpen(true)}>
-          <Settings2 className="mr-1 h-3.5 w-3.5" /> Manage
-        </Button>
         <Button
           variant="outline"
           size="icon"
