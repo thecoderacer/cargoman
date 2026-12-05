@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { PaneWorkspace } from "@/components/PaneWorkspace";
 import { SaveRequestDialog } from "@/components/SaveRequestDialog";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { CodeSnippetDialog } from "@/components/CodeSnippetDialog";
 import { UpdateModal } from "@/components/UpdateModal";
@@ -24,7 +25,9 @@ import { useTheme } from "@/store/theme";
 import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
+import { useZoom } from "@/store/zoom";
 import { sendDraft, saveDraft } from "@/lib/send-save";
+import { requestCloseTab } from "@/lib/close-tab";
 import { openExternal } from "@/lib/openExternal";
 
 function getFocusedDraft(): RequestDraft | null {
@@ -35,7 +38,7 @@ function getFocusedDraft(): RequestDraft | null {
 
 function closeActiveTab() {
   const id = selectActiveTabId(useTabs.getState());
-  if (id) useTabs.getState().closeTab(id);
+  if (id) requestCloseTab(id);
 }
 
 function focusUrlInput() {
@@ -100,7 +103,7 @@ function EmptyWorkspace() {
         }}
         className="mt-6 font-mono text-[11px] text-muted-foreground/60 hover:text-muted-foreground"
       >
-        In Rust We Trust · v0.2.1-alpha · github.com/thecoderacer
+        In Rust We Trust · v0.3.0-alpha · github.com/thecoderacer
       </a>
     </div>
   );
@@ -121,6 +124,7 @@ export default function App() {
       .getState()
       .refresh()
       .catch((e) => console.error(e));
+    useZoom.getState().init();
   }, []);
 
   // Silent update check ~3s after launch; fails quietly when offline or unsigned.
@@ -155,6 +159,9 @@ export default function App() {
             cliResultToast(e.payload, "uninstalled"),
           ),
         );
+        unlisteners.push(await listen("menu:zoom-in", () => useZoom.getState().zoomIn()));
+        unlisteners.push(await listen("menu:zoom-out", () => useZoom.getState().zoomOut()));
+        unlisteners.push(await listen("menu:zoom-reset", () => useZoom.getState().resetZoom()));
       } catch {
         // Running outside a Tauri window (plain web dev) — no menu events.
       }
@@ -219,6 +226,23 @@ export default function App() {
       if (chord.active && !isChordStarter) endChord();
 
       if (mod) {
+        // Window zoom shortcuts (Cmd/Ctrl + =/+, -, 0).
+        if (e.key === "=" || e.key === "+" || e.key === "NumpadAdd") {
+          e.preventDefault();
+          useZoom.getState().zoomIn();
+          return;
+        }
+        if (e.key === "-" || e.key === "NumpadSubtract") {
+          e.preventDefault();
+          useZoom.getState().zoomOut();
+          return;
+        }
+        if (e.key === "0" || e.key === "Numpad0") {
+          e.preventDefault();
+          useZoom.getState().resetZoom();
+          return;
+        }
+
         const key = e.key.toLowerCase();
         if (e.shiftKey) {
           if (key === "e") {
@@ -301,6 +325,7 @@ export default function App() {
       <Toaster position="bottom-right" />
       <ShortcutsDialog />
       <CodeSnippetDialog />
+      <UnsavedChangesDialog />
       <UpdateModal />
       <AboutModal />
     </TooltipProvider>

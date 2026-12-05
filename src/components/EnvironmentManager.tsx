@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Globe, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Globe, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useData } from "@/store/data";
 import { cn } from "@/lib/utils";
 import { uid } from "@/lib/format";
-import type { Variable } from "@/lib/types";
-import { PromptDialog } from "./PromptDialog";
+import type { Environment, Variable } from "@/lib/types";
+import { PromptDialog, ConfirmDialog } from "./PromptDialog";
 import {
   InlineEditableText,
   type InlineEditableTextHandle,
@@ -36,6 +34,8 @@ export function EnvironmentManager({
   onOpenChange: (open: boolean) => void;
 }) {
   const environments = useData((s) => s.environments);
+  const activeEnvironmentId = useData((s) => s.activeEnvironmentId);
+  const setActiveEnvironment = useData((s) => s.setActiveEnvironment);
   const createEnvironment = useData((s) => s.createEnvironment);
   const renameEnvironment = useData((s) => s.renameEnvironment);
   const deleteEnvironment = useData((s) => s.deleteEnvironment);
@@ -44,17 +44,13 @@ export function EnvironmentManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [vars, setVars] = useState<Variable[]>([]);
   const [newEnvOpen, setNewEnvOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Environment | null>(null);
 
-  const renameRefs = useRef(new Map<string, InlineEditableTextHandle>());
-  const clickTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
-    };
-  }, []);
+  const headerRenameRef = useRef<InlineEditableTextHandle | null>(null);
 
   const selected = environments.find((e) => e.id === selectedId) ?? null;
+  const globals = environments.filter((e) => e.is_global);
+  const customs = environments.filter((e) => !e.is_global);
 
   useEffect(() => {
     if (open && environments.length && !selectedId) {
@@ -88,114 +84,157 @@ export function EnvironmentManager({
       { id: uid(), key: "", value: "", enabled: true, is_secret: false },
     ]);
 
-  const scheduleClick = (action: () => void) => {
-    if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = null;
-      action();
-    }, 220);
-  };
-
-  const startRename = (id: string) => {
-    if (clickTimer.current !== null) {
-      window.clearTimeout(clickTimer.current);
-      clickTimer.current = null;
+  const renderItem = (e: Environment) => {
+    if (e.is_global) {
+      return (
+        <div
+          key={e.id}
+          title={e.name}
+          onClick={() => setSelectedId(e.id)}
+          className={cn(
+            "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+            selectedId === e.id
+              ? "bg-background font-medium text-foreground"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          )}
+        >
+          <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{e.name}</span>
+        </div>
+      );
     }
-    renameRefs.current.get(id)?.startEdit();
-  };
 
-  const renameRef = (id: string) => (el: InlineEditableTextHandle | null) => {
-    if (el) renameRefs.current.set(id, el);
-    else renameRefs.current.delete(id);
+    return (
+      <div
+        key={e.id}
+        role="button"
+        tabIndex={0}
+        title={e.name}
+        onClick={() => setSelectedId(e.id)}
+        className={cn(
+          "group/env grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+          selectedId === e.id
+            ? "bg-background font-medium text-foreground"
+            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+        )}
+      >
+        <span className="block min-w-0 truncate" title={e.name}>
+          {e.name}
+        </span>
+        <button
+          type="button"
+          onClick={(ev) => {
+            ev.stopPropagation();
+            setDeleteTarget(e);
+          }}
+          title="Delete environment"
+          className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover/env:opacity-100 focus-visible:opacity-100"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
   };
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Manage Environments</DialogTitle>
-          </DialogHeader>
-          <div className="flex h-[420px] gap-4">
-            <div className="flex w-48 shrink-0 flex-col border-r border-border pr-2">
+        <DialogContent className="sm:max-w-3xl overflow-hidden p-0" showCloseButton={false}>
+          <div className="flex h-[480px] w-full overflow-hidden">
+            <div className="flex w-60 shrink-0 flex-col border-r bg-muted/30">
+              <div className="flex h-12 shrink-0 items-center border-b px-4 text-sm font-semibold">
+                Manage Environments
+              </div>
               <ScrollArea className="flex-1">
-                <div className="flex flex-col gap-0.5">
-                  {environments.map((e) => (
-                    <div
-                      key={e.id}
-                      className={cn(
-                        "group flex cursor-pointer items-center gap-1 rounded px-2 py-1.5 text-xs hover:bg-elevated",
-                        selectedId === e.id && "bg-elevated",
-                      )}
-                      onClick={() => scheduleClick(() => setSelectedId(e.id))}
-                      onDoubleClick={() => !e.is_global && startRename(e.id)}
-                    >
-                      {e.is_global && (
-                        <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />
-                      )}
-                      {e.is_global ? (
-                        <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                      ) : (
-                        <InlineEditableText
-                          ref={renameRef(e.id)}
-                          value={e.name}
-                          onCommit={(v) => renameEnvironment(e.id, v)}
-                          className="min-w-0 flex-1 truncate"
-                        />
-                      )}
-                      {!e.is_global && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5 opacity-0 group-hover:opacity-100"
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              startRename(e.id);
-                            }}
-                          >
-                            <Pencil className="h-3 w-3 text-muted-foreground" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5 opacity-0 group-hover:opacity-100"
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              deleteEnvironment(e.id);
-                            }}
-                          >
-                            <Trash2 className="h-3 w-3 text-muted-foreground" />
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  ))}
+                <div className="flex flex-col gap-0.5 p-2">
+                  {globals.map(renderItem)}
+                  {customs.length > 0 && (
+                    <>
+                      <div className="px-2 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Environments
+                      </div>
+                      {customs.map(renderItem)}
+                    </>
+                  )}
                 </div>
               </ScrollArea>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => setNewEnvOpen(true)}
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> New Environment
-              </Button>
+              <div className="border-t border-border p-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setNewEnvOpen(true)}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> New Environment
+                </Button>
+              </div>
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col bg-background">
               {selected ? (
                 <>
-                  <div className="grid grid-cols-[28px_1fr_1fr_28px] gap-1 px-2 py-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {selected.is_global ? (
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{selected.name}</span>
+                        </span>
+                      ) : (
+                        <div
+                          className="min-w-0"
+                          onDoubleClick={() => headerRenameRef.current?.startEdit()}
+                        >
+                          <InlineEditableText
+                            ref={headerRenameRef}
+                            value={selected.name}
+                            onCommit={(v) => renameEnvironment(selected.id, v)}
+                            className="block min-w-0 truncate text-sm font-semibold"
+                          />
+                        </div>
+                      )}
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        {vars.length} variable{vars.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {activeEnvironmentId === selected.id ? (
+                        <span className="text-[11px] text-muted-foreground">Active</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          className="h-7"
+                          onClick={() => setActiveEnvironment(selected.id)}
+                        >
+                          Set Active
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        title="Close"
+                        onClick={() => onOpenChange(false)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-[20px_34%_minmax(0,1fr)_28px] gap-2 px-5 py-2 text-[11px] uppercase tracking-wide text-muted-foreground">
                     <span />
                     <span>Variable</span>
                     <span>Value</span>
                     <span />
                   </div>
+
                   <ScrollArea className="flex-1">
-                    <div className="flex flex-col gap-1 pr-1">
+                    <div className="flex flex-col gap-1 px-5 pb-2">
                       {vars.map((v) => (
-                        <div key={v.id} className="grid grid-cols-[28px_1fr_1fr_28px] items-center gap-1">
+                        <div
+                          key={v.id}
+                          className="grid grid-cols-[20px_34%_minmax(0,1fr)_28px] items-center gap-2"
+                        >
                           <Checkbox
                             checked={v.enabled}
                             onCheckedChange={(c) => patchVar(v.id, { enabled: !!c })}
@@ -205,15 +244,15 @@ export function EnvironmentManager({
                             value={v.key}
                             onChange={(e) => patchVar(v.id, { key: e.target.value })}
                             placeholder="name"
-                            className="h-7 bg-elevated font-mono text-xs"
+                            className="h-8 min-w-0 bg-elevated font-mono text-xs"
                           />
-                          <div className="relative">
+                          <div className="relative min-w-0">
                             <Input
                               value={v.value}
                               type={v.is_secret ? "password" : "text"}
                               onChange={(e) => patchVar(v.id, { value: e.target.value })}
                               placeholder="value"
-                              className="h-7 bg-elevated pr-8 font-mono text-xs"
+                              className="h-8 w-full min-w-0 bg-elevated pr-8 font-mono text-xs"
                             />
                             <button
                               type="button"
@@ -230,23 +269,23 @@ export function EnvironmentManager({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-6 w-6"
+                            className="h-7 w-7"
                             onClick={() => removeVar(v.id)}
                           >
                             <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
                           </Button>
                         </div>
                       ))}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="self-start text-xs text-muted-foreground"
+                        onClick={addVar}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" /> Add Variable
+                      </Button>
                     </div>
                   </ScrollArea>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-1 self-start text-xs text-muted-foreground"
-                    onClick={addVar}
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Add Variable
-                  </Button>
                 </>
               ) : (
                 <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
@@ -265,6 +304,16 @@ export function EnvironmentManager({
         initialValue=""
         onOpenChange={setNewEnvOpen}
         onSubmit={(name) => createEnvironment(name)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete environment?"
+        description={`"${deleteTarget?.name}" and its variables will be permanently deleted.`}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteEnvironment(deleteTarget.id);
+        }}
       />
     </>
   );

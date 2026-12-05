@@ -24,7 +24,7 @@ export function UpdateModal() {
 
   return (
     <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader className="items-center text-center sm:items-center sm:text-center">
           <CargomanLogo variant="icon" size={40} />
           <DialogTitle>Cargoman v{update?.version} is available</DialogTitle>

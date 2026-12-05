@@ -54,6 +54,7 @@ interface DataState {
   createEnvironment: (name: string) => Promise<Environment>;
   renameEnvironment: (id: string, name: string) => Promise<void>;
   deleteEnvironment: (id: string) => Promise<void>;
+  duplicateEnvironment: (id: string) => Promise<void>;
   updateEnvironmentVariables: (id: string, variables: Variable[]) => Promise<void>;
 
   clearHistory: () => Promise<void>;
@@ -192,6 +193,13 @@ export const useData = create<DataState>((set, get) => ({
   deleteEnvironment: async (id) => {
     await api.deleteEnvironment(id);
     if (get().activeEnvironmentId === id) set({ activeEnvironmentId: null });
+    await get().refreshEnvironments();
+  },
+  duplicateEnvironment: async (id) => {
+    const env = get().environments.find((e) => e.id === id);
+    if (!env) return;
+    const copy = await api.createEnvironment(`${env.name} (copy)`);
+    await api.updateEnvironmentVariables(copy.id, env.variables_json);
     await get().refreshEnvironments();
   },
   updateEnvironmentVariables: async (id, variables) => {

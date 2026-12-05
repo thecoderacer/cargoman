@@ -59,6 +59,9 @@ const SHORTCUTS: ShortcutDef[] = [
     chords: [["⌘", "⇧", "L"]],
   },
   { action: "Generate Code Snippet", category: "Editing & View", chords: [["⌘", "⇧", "C"]] },
+  { action: "Zoom In", category: "Editing & View", chords: [["⌘", "+"]] },
+  { action: "Zoom Out", category: "Editing & View", chords: [["⌘", "-"]] },
+  { action: "Reset Zoom", category: "Editing & View", chords: [["⌘", "0"]] },
   { action: "Open Keyboard Shortcuts Help", category: "Editing & View", chords: [["⌘", "/"]] },
   // Split Panes
   { action: "Split Editor Right", category: "Split Panes", chords: [["⌘", "K", "→"]] },
@@ -150,7 +153,7 @@ export function ShortcutsDialog() {
               In Rust We Trust
             </span>
             <span className="whitespace-nowrap rounded bg-muted px-2 py-0.5 font-mono text-[11px]">
-              v0.2.1-alpha
+              v0.3.0-alpha
             </span>
             <span aria-hidden>·</span>
             <a

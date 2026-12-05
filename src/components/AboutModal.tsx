@@ -18,13 +18,13 @@ export function AboutModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader className="items-center text-center sm:items-center sm:text-center">
           <CargomanLogo variant="icon" size={56} />
           <DialogTitle>Cargoman</DialogTitle>
           <DialogDescription className="flex flex-col items-center gap-1.5">
             <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              v0.2.1-alpha
+              v0.3.0-alpha
             </span>
             <span className="text-xs leading-relaxed text-muted-foreground">
               A fast, minimalist native macOS API client &amp; CLI built with Rust and Tauri.

@@ -8,6 +8,8 @@ import {
 import {
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   Download,
   FilePlus2,
@@ -34,6 +36,7 @@ import {
 } from "@/components/ui/context-menu";
 import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
+import { useTree, type SortMode } from "@/store/tree";
 import { generateSnippet } from "@/lib/snippets";
 import { api } from "@/lib/tauri";
 import { defaultAuth } from "@/lib/types";
@@ -90,6 +93,14 @@ function safeParse<T>(json: string, fallback: T): T {
     return fallback;
   }}
 
+function sortCollections(list: Collection[], mode: SortMode): Collection[] {
+  if (mode === "default") return list;
+  const dir = mode === "az" ? 1 : -1;
+  return [...list].sort(
+    (a, b) => dir * a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+}
+
 function requestToInput(r: RequestItem): HttpRequestInput {
   const body: RequestBody =
     r.body_type === "json"
@@ -116,7 +127,9 @@ export function CollectionTree({ search }: { search: string }) {
   const requests = useData((s) => s.requests);
   const openRequest = useTabs((s) => s.openRequest);
 
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const collapsed = useTree((s) => s.collapsed);
+  const setCollapsed = useTree((s) => s.setCollapsed);
+  const sortMode = useTree((s) => s.sortMode);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; description: string; action: () => void } | null>(null);
   const [authTarget, setAuthTarget] = useState<ParentAuthTarget | null>(null);
@@ -127,7 +140,6 @@ export function CollectionTree({ search }: { search: string }) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
 
   const renameRefs = useRef(new Map<string, InlineEditableTextHandle>());
-  const clickTimer = useRef<number | null>(null);
   const expandTimer = useRef<number | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragCandidateRef = useRef<DragCandidate | null>(null);
@@ -142,12 +154,16 @@ export function CollectionTree({ search }: { search: string }) {
 
   useEffect(() => {
     return () => {
-      if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
       if (expandTimer.current !== null) window.clearTimeout(expandTimer.current);
     };
   }, []);
 
   const q = search.trim().toLowerCase();
+
+  const sortedCollections = useMemo(
+    () => sortCollections(collections, sortMode),
+    [collections, sortMode],
+  );
 
   const { childFolders, rootFolders, requestsByFolder, requestsByCollection } = useMemo(() => {
     const childFolders = new Map<string, FolderItem[]>();
@@ -181,23 +197,34 @@ export function CollectionTree({ search }: { search: string }) {
 
   const isOpen = (id: string) => (q ? true : !collapsed.has(id));
 
-  const scheduleClick = (action: () => void) => {
-    if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = null;
-      action();
-    }, 220);
+  const descendantIds = (id: string, isCollection: boolean): string[] => {
+    const ids: string[] = [];
+    const stack = [...(isCollection ? (rootFolders.get(id) ?? []) : (childFolders.get(id) ?? []))];
+    while (stack.length) {
+      const f = stack.pop()!;
+      ids.push(f.id);
+      stack.push(...(childFolders.get(f.id) ?? []));
+    }
+    return ids;
   };
 
-  const cancelClick = () => {
-    if (clickTimer.current !== null) {
-      window.clearTimeout(clickTimer.current);
-      clickTimer.current = null;
-    }
-  };
+  const collapseSubtree = (id: string, isCollection: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      for (const d of descendantIds(id, isCollection)) next.add(d);
+      return next;
+    });
+
+  const expandSubtree = (id: string, isCollection: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      for (const d of descendantIds(id, isCollection)) next.delete(d);
+      return next;
+    });
 
   const startRename = (id: string) => {
-    cancelClick();
     renameRefs.current.get(id)?.startEdit();
   };
 
@@ -369,7 +396,6 @@ export function CollectionTree({ search }: { search: string }) {
       if (!draggingRef.current) {
         draggingRef.current = true;
         suppressClickRef.current = true;
-        cancelClick();
         setDragItem(candidate);
       }
       setDragPos({ x: e.clientX, y: e.clientY });
@@ -410,7 +436,7 @@ export function CollectionTree({ search }: { search: string }) {
       suppressClickRef.current = false;
       return;
     }
-    scheduleClick(action);
+    action();
   };
 
   // --- Context actions ---
@@ -575,6 +601,12 @@ export function CollectionTree({ search }: { search: string }) {
               <ContextMenuItem onClick={() => startRename(f.id)}>
                 <Pencil className="mr-2 h-3.5 w-3.5" /> Rename
               </ContextMenuItem>
+              <ContextMenuItem onClick={() => collapseSubtree(f.id, false)}>
+                <ChevronsDownUp className="mr-2 h-3.5 w-3.5" /> Collapse All
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => expandSubtree(f.id, false)}>
+                <ChevronsUpDown className="mr-2 h-3.5 w-3.5" /> Expand All
+              </ContextMenuItem>
               <ContextMenuItem onClick={() => setAuthTarget({ kind: "folder", id: f.id, name: f.name })}>
                 <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
               </ContextMenuItem>
@@ -635,7 +667,7 @@ export function CollectionTree({ search }: { search: string }) {
 
   return (
     <div className="py-1">
-      {collections.filter(collectionMatches).map((c) => {
+      {sortedCollections.filter(collectionMatches).map((c) => {
         const open = isOpen(c.id);
         // Structured as an array so additional export formats can be appended here.
         const exportTargets: { label: string; run: () => void }[] = [
@@ -691,6 +723,12 @@ export function CollectionTree({ search }: { search: string }) {
                 <ContextMenuSeparator />
                 <ContextMenuItem onClick={() => startRename(c.id)}>
                   <Pencil className="mr-2 h-3.5 w-3.5" /> Rename
+                </ContextMenuItem>
+                <ContextMenuItem onClick={() => collapseSubtree(c.id, true)}>
+                  <ChevronsDownUp className="mr-2 h-3.5 w-3.5" /> Collapse All
+                </ContextMenuItem>
+                <ContextMenuItem onClick={() => expandSubtree(c.id, true)}>
+                  <ChevronsUpDown className="mr-2 h-3.5 w-3.5" /> Expand All
                 </ContextMenuItem>
                 <ContextMenuItem onClick={() => setAuthTarget({ kind: "collection", id: c.id, name: c.name })}>
                   <KeyRound className="mr-2 h-3.5 w-3.5" /> Edit Auth
