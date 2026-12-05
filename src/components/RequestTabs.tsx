@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Columns2, Plus, X } from "lucide-react";
 import { useTabs, countPanes, type Pane, type SplitAction } from "@/store/tabs";
 import { cn } from "@/lib/utils";
+import { requestCloseTab } from "@/lib/close-tab";
 import { MethodBadge } from "./MethodBadge";
 import { KbdShortcut } from "./KbdShortcut";
 import {
@@ -34,7 +35,6 @@ const SPLIT_ACTIONS: { action: SplitAction; label: string; keys: string[] }[] = 
 export function RequestTabs({ pane }: { pane: Pane }) {
   const tabs = useTabs((s) => s.tabs);
   const setActive = useTabs((s) => s.setActive);
-  const closeTab = useTabs((s) => s.closeTab);
   const newTab = useTabs((s) => s.newTab);
   const renameTab = useTabs((s) => s.renameTab);
   const splitOpen = useTabs((s) => countPanes(s.root) > 1);
@@ -105,7 +105,7 @@ export function RequestTabs({ pane }: { pane: Pane }) {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    closeTab(t.tabId);
+                    requestCloseTab(t.tabId);
                   }}
                   className="ml-1 opacity-0 group-hover:opacity-100"
                 >

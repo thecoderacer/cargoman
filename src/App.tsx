@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { PaneWorkspace } from "@/components/PaneWorkspace";
 import { SaveRequestDialog } from "@/components/SaveRequestDialog";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { CodeSnippetDialog } from "@/components/CodeSnippetDialog";
 import { UpdateModal } from "@/components/UpdateModal";
@@ -25,6 +26,7 @@ import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
 import { sendDraft, saveDraft } from "@/lib/send-save";
+import { requestCloseTab } from "@/lib/close-tab";
 import { openExternal } from "@/lib/openExternal";
 
 function getFocusedDraft(): RequestDraft | null {
@@ -35,7 +37,7 @@ function getFocusedDraft(): RequestDraft | null {
 
 function closeActiveTab() {
   const id = selectActiveTabId(useTabs.getState());
-  if (id) useTabs.getState().closeTab(id);
+  if (id) requestCloseTab(id);
 }
 
 function focusUrlInput() {
@@ -301,6 +303,7 @@ export default function App() {
       <Toaster position="bottom-right" />
       <ShortcutsDialog />
       <CodeSnippetDialog />
+      <UnsavedChangesDialog />
       <UpdateModal />
       <AboutModal />
     </TooltipProvider>

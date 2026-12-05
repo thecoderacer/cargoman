@@ -50,7 +50,7 @@ export async function sendDraft(draft: RequestDraft) {
   }
 }
 
-export async function saveDraft(draft: RequestDraft) {
+export async function saveDraft(draft: RequestDraft): Promise<boolean> {
   if (draft.requestId) {
     try {
       await api.updateRequest({
@@ -67,10 +67,13 @@ export async function saveDraft(draft: RequestDraft) {
       useTabs.getState().setClean(draft.tabId);
       await useData.getState().refreshCollections();
       toast.success("Request saved");
+      return true;
     } catch (e) {
       toast.error(String(e));
+      return false;
     }
   } else {
     useUi.getState().requestSaveAs(draft);
+    return false;
   }
 }

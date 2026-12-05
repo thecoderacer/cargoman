@@ -18,6 +18,7 @@ import {
 import { api } from "@/lib/tauri";
 import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
+import { useUi } from "@/store/ui";
 import type { RequestDraft } from "@/store/tabs";
 
 export function SaveRequestDialog({
@@ -109,6 +110,13 @@ export function SaveRequestDialog({
     useTabs.getState().markSaved(draft.tabId, r);
     await refreshCollections();
     onOpenChange(false);
+
+    // If this save was triggered by "Save" on the unsaved-changes close dialog,
+    // close the tab now that it has a persisted request.
+    if (useUi.getState().closeAfterSave === draft.tabId) {
+      useUi.getState().setCloseAfterSave(null);
+      useTabs.getState().closeTab(draft.tabId);
+    }
   };
 
   return (

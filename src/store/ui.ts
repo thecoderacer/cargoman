@@ -8,6 +8,10 @@ interface UiState {
   aboutOpen: boolean;
   saveOpen: boolean;
   saveDraft: RequestDraft | null;
+  /** tabId awaiting "save changes?" confirmation before close. */
+  confirmCloseTabId: string | null;
+  /** tabId to close automatically after the Save-As dialog finishes. */
+  closeAfterSave: string | null;
   setShortcutsOpen: (open: boolean) => void;
   toggleShortcuts: () => void;
   setEnvManagerOpen: (open: boolean) => void;
@@ -15,6 +19,8 @@ interface UiState {
   setAboutOpen: (open: boolean) => void;
   setSaveOpen: (open: boolean) => void;
   requestSaveAs: (draft: RequestDraft) => void;
+  setConfirmCloseTabId: (tabId: string | null) => void;
+  setCloseAfterSave: (tabId: string | null) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -24,6 +30,8 @@ export const useUi = create<UiState>((set) => ({
   aboutOpen: false,
   saveOpen: false,
   saveDraft: null,
+  confirmCloseTabId: null,
+  closeAfterSave: null,
   setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   toggleShortcuts: () => set((s) => ({ shortcutsOpen: !s.shortcutsOpen })),
   setEnvManagerOpen: (open) => set({ envManagerOpen: open }),
@@ -31,4 +39,6 @@ export const useUi = create<UiState>((set) => ({
   setAboutOpen: (open) => set({ aboutOpen: open }),
   setSaveOpen: (open) => set({ saveOpen: open }),
   requestSaveAs: (draft) => set({ saveDraft: draft, saveOpen: true }),
+  setConfirmCloseTabId: (tabId) => set({ confirmCloseTabId: tabId }),
+  setCloseAfterSave: (tabId) => set({ closeAfterSave: tabId }),
 }));
