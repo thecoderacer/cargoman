@@ -96,7 +96,7 @@ function PaneView({ pane }: { pane: Pane }) {
                 size="icon"
                 variant="outline"
                 className="h-7 w-7"
-                title="Generate Code Snippet (⌘⇧C)"
+                title="Generate Code Snippet (⌘ ⇧ C)"
                 onClick={() => useUi.getState().setSnippetOpen(true)}
               >
                 <Code className="h-3.5 w-3.5" />

@@ -3,6 +3,7 @@ import { Columns2, Plus, X } from "lucide-react";
 import { useTabs, countPanes, type Pane, type SplitAction } from "@/store/tabs";
 import { cn } from "@/lib/utils";
 import { MethodBadge } from "./MethodBadge";
+import { KbdShortcut } from "./KbdShortcut";
 import {
   InlineEditableText,
   type InlineEditableTextHandle,
@@ -23,11 +24,11 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 
-const SPLIT_ACTIONS: { action: SplitAction; label: string; shortcut: string }[] = [
-  { action: "right", label: "Split Right", shortcut: "⌘ K →" },
-  { action: "left", label: "Split Left", shortcut: "⌘ K ←" },
-  { action: "up", label: "Split Up", shortcut: "⌘ K ↑" },
-  { action: "down", label: "Split Down", shortcut: "⌘ K ↓" },
+const SPLIT_ACTIONS: { action: SplitAction; label: string; keys: string[] }[] = [
+  { action: "right", label: "Split Right", keys: ["⌘", "K", "→"] },
+  { action: "left", label: "Split Left", keys: ["⌘", "K", "←"] },
+  { action: "up", label: "Split Up", keys: ["⌘", "K", "↑"] },
+  { action: "down", label: "Split Down", keys: ["⌘", "K", "↓"] },
 ];
 
 export function RequestTabs({ pane }: { pane: Pane }) {
@@ -115,8 +116,8 @@ export function RequestTabs({ pane }: { pane: Pane }) {
             <ContextMenuContent className="w-44">
               {SPLIT_ACTIONS.map((s) => (
                 <ContextMenuItem key={s.action} onClick={() => runSplit(s.action)}>
-                  {s.label}
-                  <span className="ml-auto text-[10px] text-muted-foreground">{s.shortcut}</span>
+                  <span>{s.label}</span>
+                  <KbdShortcut keys={s.keys} className="ml-auto" />
                 </ContextMenuItem>
               ))}
               <ContextMenuSeparator />
@@ -148,14 +149,14 @@ export function RequestTabs({ pane }: { pane: Pane }) {
           {SPLIT_ACTIONS.map((s) => (
             <DropdownMenuItem key={s.action} onClick={() => runSplit(s.action)}>
               <span>{s.label}</span>
-              <span className="ml-auto text-[10px] text-muted-foreground">{s.shortcut}</span>
+              <KbdShortcut keys={s.keys} className="ml-auto" />
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
       <button
         onClick={newTab}
-        title="New Request (⌘N)"
+        title="New Request (⌘ N)"
         className="flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground hover:bg-elevated"
       >
         <Plus className="h-3.5 w-3.5" />

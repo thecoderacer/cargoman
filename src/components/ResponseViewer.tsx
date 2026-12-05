@@ -103,7 +103,7 @@ export function ResponseViewer() {
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                title="Fold All (⌘⌥[)"
+                title="Fold All (⌘ ⌥ [)"
                 onClick={() => prettyEditorRef.current?.foldAll()}
               >
                 <ChevronsDownUp className="h-3.5 w-3.5" />
@@ -112,7 +112,7 @@ export function ResponseViewer() {
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6"
-                title="Unfold All (⌘⌥])"
+                title="Unfold All (⌘ ⌥ ])"
                 onClick={() => prettyEditorRef.current?.unfoldAll()}
               >
                 <ChevronsUpDown className="h-3.5 w-3.5" />

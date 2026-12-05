@@ -21,6 +21,7 @@ import { HistoryList } from "./HistoryList";
 import { ImportCurlDialog } from "./ImportCurlDialog";
 import { PromptDialog } from "./PromptDialog";
 import { TrashModal } from "./TrashModal";
+import { KbdShortcut } from "./KbdShortcut";
 
 export function Sidebar() {
   const newTab = useTabs((s) => s.newTab);
@@ -210,9 +211,9 @@ export function Sidebar() {
         </button>
         <button
           onClick={() => useUi.getState().setShortcutsOpen(true)}
-          className="text-[10px] text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"
         >
-          ⌘/ Shortcuts
+          <KbdShortcut keys={["⌘", "/"]} /> Shortcuts
         </button>
       </div>
 

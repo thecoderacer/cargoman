@@ -17,6 +17,7 @@ import { AboutModal } from "@/components/AboutModal";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
 import { CargomanLogo } from "@/components/CargomanLogo";
+import { KbdShortcut } from "@/components/KbdShortcut";
 import { useData } from "@/store/data";
 import { useTabs, selectActiveTabId, type RequestDraft } from "@/store/tabs";
 import { useTheme } from "@/store/theme";
@@ -88,8 +89,8 @@ function EmptyWorkspace() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
       <CargomanLogo variant="icon" size={44} className="mb-3" />
-      <div className="text-xs text-muted-foreground">
-        No open requests — press <kbd className="rounded bg-elevated px-1 font-mono">⌘N</kbd> to start
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        No open requests — press <KbdShortcut keys={["⌘", "N"]} /> to start
       </div>
       <a
         href="https://github.com/thecoderacer/"
