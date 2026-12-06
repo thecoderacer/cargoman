@@ -258,7 +258,11 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         EditorState.allowMultipleSelections.of(true),
         // Suppress the default CodeMirror search panel — we render our own
         // floating widget; this keeps the search state + match highlighter.
-        search({ createPanel: () => ({ dom: document.createElement("div") }) }),
+        search({
+          createPanel: () => ({ dom: document.createElement("div") }),
+          // Center matches in the viewport when navigating (findNext/prev).
+          scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: "center" }),
+        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged || update.selectionSet) searchUpdateRef.current?.();
         }),

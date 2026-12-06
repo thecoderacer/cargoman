@@ -110,7 +110,7 @@ export function FloatingSearch({ view, readOnly, onClose, onSubscribe }: Floatin
         const { from, to } = cursor.value;
         view.dispatch({
           selection: EditorSelection.single(from, to),
-          effects: EditorView.scrollIntoView(from),
+          effects: EditorView.scrollIntoView(from, { y: "center" }),
         });
       }
     }
