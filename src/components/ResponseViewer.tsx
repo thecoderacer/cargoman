@@ -153,8 +153,8 @@ export function ResponseViewer() {
       </div>
 
       <Tabs defaultValue="pretty" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 items-center border-b border-border px-3">
-          <TabsList className="h-7">
+        <div className="flex shrink-0 items-center border-b border-border px-3 py-2.5">
+          <TabsList className="h-8">
             <TabsTrigger value="pretty">Pretty</TabsTrigger>
             <TabsTrigger value="raw">Raw</TabsTrigger>
             <TabsTrigger value="headers">Headers</TabsTrigger>
