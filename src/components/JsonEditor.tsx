@@ -111,6 +111,13 @@ const cmTheme = EditorView.theme({
     backgroundColor: "var(--cm-selection-match-bg) !important",
     outline: "1px solid var(--cm-selection-match-outline) !important",
   },
+  // The blue "matching word" highlight must not cover the amber search
+  // highlight when both target the same match (our !important would otherwise
+  // beat CodeMirror's built-in `.cm-searchMatch .cm-selectionMatch` rule).
+  ".cm-searchMatch .cm-selectionMatch": {
+    backgroundColor: "transparent !important",
+    outline: "none !important",
+  },
   ".cm-searchMatch": {
     backgroundColor: "var(--cm-search-match-bg) !important",
   },
