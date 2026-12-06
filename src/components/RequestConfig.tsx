@@ -40,36 +40,27 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <Select
-        value={body.body_type}
-        onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
-      >
-        <SelectTrigger className="h-8 w-48 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">None</SelectItem>
-          <SelectItem value="json">JSON</SelectItem>
-          <SelectItem value="form">Form URL-Encoded</SelectItem>
-        </SelectContent>
-      </Select>
+      <div className="flex items-center gap-2">
+        <Select
+          value={body.body_type}
+          onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
+        >
+          <SelectTrigger className="h-8 w-48 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            <SelectItem value="json">JSON</SelectItem>
+            <SelectItem value="form">Form URL-Encoded</SelectItem>
+          </SelectContent>
+        </Select>
 
-      {body.body_type === "json" && (
-        <>
-          <div className="h-[320px] overflow-hidden rounded-md border border-border">
-            <JsonEditor
-              ref={bodyEditorRef}
-              value={body.raw}
-              onChange={(v) => updateActive({ body: { ...body, raw: v } })}
-              editable
-              vars={vars}
-            />
-          </div>
-          <div className="flex items-center gap-1 self-start">
+        {body.body_type === "json" && (
+          <div className="ml-auto flex items-center gap-1">
             <Button
               variant="outline"
               size="sm"
-              className="h-7"
+              className="h-8"
               onClick={() => {
                 const pretty = formatJsonc(body.raw);
                 if (pretty != null) updateActive({ body: { ...body, raw: pretty } });
@@ -80,14 +71,26 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="h-8 w-8"
               title="Find & Replace (⌘ F)"
               onClick={() => bodyEditorRef.current?.openSearch()}
             >
               <Search className="h-3.5 w-3.5" />
             </Button>
           </div>
-        </>
+        )}
+      </div>
+
+      {body.body_type === "json" && (
+        <div className="h-[320px] overflow-hidden rounded-md border border-border">
+          <JsonEditor
+            ref={bodyEditorRef}
+            value={body.raw}
+            onChange={(v) => updateActive({ body: { ...body, raw: v } })}
+            editable
+            vars={vars}
+          />
+        </div>
       )}
 
       {body.body_type === "form" && (

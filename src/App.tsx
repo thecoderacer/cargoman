@@ -250,8 +250,12 @@ export default function App() {
         const inEditor = !!target && !!target.closest(".cm-editor, .cm-content");
 
         // Let the body/response editor own these: ⌘/ toggles line comments,
-        // ⌘D selects the next occurrence, ⌘⇧L selects all occurrences.
-        if (inEditor && (key === "/" || key === "d" || (e.shiftKey && key === "l"))) {
+        // ⌘F opens in-pane search, ⌘D selects the next occurrence, ⌘⇧L selects
+        // all occurrences.
+        if (
+          inEditor &&
+          (key === "/" || key === "d" || (key === "f" && !e.shiftKey) || (e.shiftKey && key === "l"))
+        ) {
           return;
         }
 

@@ -265,6 +265,9 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         highlightSelectionMatches({ highlightWordAroundCursor: true }),
         cmTheme,
         foldAllKeymap,
+        // ⌘F opens this editor's floating search (fires when the editor has
+        // focus, so it works regardless of the app-level pane tracking).
+        keymap.of([{ key: "Mod-f", run: () => openSearch(), preventDefault: true }]),
         multiCursorKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...closeBracketsKeymap]),
       ];
@@ -275,7 +278,7 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
       }
       if (vars) ext.push(variableHighlightExtension(vars));
       return ext;
-    }, [editable, vars]);
+    }, [editable, vars, openSearch]);
 
     return (
       <div className="relative h-full">
