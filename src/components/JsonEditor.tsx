@@ -1,13 +1,11 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import {
-  closeSearchPanel,
   highlightSelectionMatches,
-  openSearchPanel,
-  search,
   selectNextOccurrence,
   selectSelectionMatches,
 } from "@codemirror/search";
+import { closeCmSearch, cmSearch, openCmSearch } from "@/lib/cmSearch";
 import { jsoncLanguage, jsoncFoldService } from "@/lib/jsonc";
 import { FloatingSearch } from "./FloatingSearch";
 import {
@@ -83,7 +81,7 @@ const cmTheme = EditorView.theme({
     paddingRight: "10px",
   },
   ".cm-activeLine": {
-    backgroundColor: "var(--elevated)",
+    backgroundColor: "var(--cm-active-line-bg)",
   },
   ".cm-activeLineGutter": {
     backgroundColor: "transparent",
@@ -123,7 +121,8 @@ const cmTheme = EditorView.theme({
   },
   ".cm-searchMatch-selected": {
     backgroundColor: "var(--cm-search-match-selected-bg) !important",
-    outline: "1px solid var(--cm-search-match-outline) !important",
+    outline: "1.5px solid var(--cm-search-match-outline) !important",
+    borderRadius: "2px",
   },
   ".cm-cursor, .cm-dropCursor": {
     borderLeft: "1.5px solid var(--foreground) !important",
@@ -132,11 +131,6 @@ const cmTheme = EditorView.theme({
   ".cm-matchingBracket": {
     backgroundColor: "var(--primary)33",
     outline: "1px solid var(--primary)",
-  },
-  // The default search panel is suppressed to a 0-height dummy; hide the
-  // panel container entirely so its sticky bar/border never shows.
-  ".cm-panels": {
-    display: "none",
   },
 });
 
@@ -202,31 +196,32 @@ interface JsonEditorProps {
 export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
   function JsonEditor({ value, onChange, editable = false, className, vars }, ref) {
     const cmRef = useRef<ReactCodeMirrorRef>(null);
-    const [searchState, setSearchState] = useState<{ open: boolean; view: EditorView | null }>({
+    const [searchState, setSearchState] = useState<{
+      open: boolean;
+      view: EditorView | null;
+      focusSeq: number;
+    }>({
       open: false,
       view: null,
+      focusSeq: 0,
     });
-    const searchOpenRef = useRef(false);
     const searchUpdateRef = useRef<(() => void) | null>(null);
 
     const openSearch = useCallback((): boolean => {
       const v = cmRef.current?.view;
       if (!v) return false;
-      if (searchOpenRef.current) return true;
-      openSearchPanel(v); // enables match highlighting + pre-fills query with selection
-      searchOpenRef.current = true;
-      setSearchState({ open: true, view: v });
+      openCmSearch(v);
+      setSearchState((prev) => ({ open: true, view: v, focusSeq: prev.focusSeq + 1 }));
       return true;
     }, []);
 
     const closeSearch = useCallback(() => {
       const v = cmRef.current?.view;
       if (v) {
-        closeSearchPanel(v);
+        closeCmSearch(v);
         v.focus();
       }
-      searchOpenRef.current = false;
-      setSearchState({ open: false, view: null });
+      setSearchState((prev) => ({ open: false, view: null, focusSeq: prev.focusSeq }));
     }, []);
 
     const handleSearchSubscribe = useCallback((cb: (() => void) | null) => {
@@ -263,15 +258,14 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         highlightActiveLineGutter(),
         drawSelection(),
         EditorState.allowMultipleSelections.of(true),
-        // Suppress the default CodeMirror search panel — we render our own
-        // floating widget; this keeps the search state + match highlighter.
-        search({
-          createPanel: () => ({ dom: document.createElement("div") }),
-          // Center matches in the viewport when navigating (findNext/prev).
-          scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: "center" }),
-        }),
+        // Custom decoration-only search: highlights matches + active match without
+        // mutating `view.state.selection` or mounting `.cm-panels`.
+        cmSearch(),
+        // Recompute the counter when the document changes. Deliberately NOT on
+        // selectionSet: firing a full-document scan on every mouse-drag selection
+        // change stalls the editor and makes drag-selection jump/expand.
         EditorView.updateListener.of((update) => {
-          if (update.docChanged || update.selectionSet) searchUpdateRef.current?.();
+          if (update.docChanged) searchUpdateRef.current?.();
         }),
         highlightSelectionMatches({ highlightWordAroundCursor: true }),
         cmTheme,
@@ -314,6 +308,7 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
           <FloatingSearch
             view={searchState.view}
             readOnly={!editable}
+            focusSeq={searchState.focusSeq}
             onClose={closeSearch}
             onSubscribe={handleSearchSubscribe}
           />

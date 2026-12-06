@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, X } from "lucide-react";
-import {
-  findNext,
-  findPrevious,
-  getSearchQuery,
-  replaceAll,
-  replaceNext,
-  SearchQuery,
-  setSearchQuery,
-} from "@codemirror/search";
-import { EditorSelection } from "@codemirror/state";
+import { SearchQuery } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
+import {
+  cmSearchField,
+  navigateCmSearch,
+  replaceAllCmMatches,
+  replaceCurrentCmMatch,
+  updateCmSearchQuery,
+} from "@/lib/cmSearch";
 import { cn } from "@/lib/utils";
 
 interface Flags {
@@ -29,55 +27,96 @@ interface MatchCursor {
 interface FloatingSearchProps {
   view: EditorView | null;
   readOnly: boolean;
+  /** Incremented each time the user triggers ⌘F so an already-open widget re-focuses. */
+  focusSeq: number;
   onClose: () => void;
-  /** Register a callback fired when the view's doc/selection changes. */
+  /** Register a callback fired when the view's doc changes. */
   onSubscribe: (cb: (() => void) | null) => void;
 }
 
-export function FloatingSearch({ view, readOnly, onClose, onSubscribe }: FloatingSearchProps) {
-  const [query, setQuery] = useState(() => (view ? getSearchQuery(view.state).search : ""));
-  const [flags, setFlags] = useState<Flags>({ caseSensitive: false, wholeWord: false, regexp: false });
-  const [replaceText, setReplaceText] = useState("");
+export function FloatingSearch({ view, readOnly, focusSeq, onClose, onSubscribe }: FloatingSearchProps) {
+  const [query, setQuery] = useState(
+    () => view?.state.field(cmSearchField, false)?.query.search ?? "",
+  );
+  const [flags, setFlags] = useState<Flags>(() => {
+    const q = view?.state.field(cmSearchField, false)?.query;
+    return {
+      caseSensitive: q?.caseSensitive ?? false,
+      wholeWord: q?.wholeWord ?? false,
+      regexp: q?.regexp ?? false,
+    };
+  });
+  const [replaceText, setReplaceText] = useState(
+    () => view?.state.field(cmSearchField, false)?.query.replace ?? "",
+  );
   const [expanded, setExpanded] = useState(false);
   const [result, setResult] = useState<{ total: number; current: number }>({ total: 0, current: -1 });
 
   const findRef = useRef<HTMLInputElement>(null);
+  const refreshRafRef = useRef<number | null>(null);
 
   // Keep the latest query/flags available to the update listener without
   // re-subscribing on every keystroke.
   const specRef = useRef({ search: query, ...flags });
   specRef.current = { search: query, ...flags };
 
+  // Recompute the match counter, debounced to the next animation frame.
   const refresh = useCallback(() => {
     if (!view) return;
-    const { search, caseSensitive, wholeWord, regexp } = specRef.current;
-    const q = new SearchQuery({ search, caseSensitive, wholeWord, regexp });
-    if (!q.valid) {
-      setResult({ total: 0, current: -1 });
-      return;
-    }
-    let total = 0;
-    let current = -1;
-    const sel = view.state.selection.main;
-    const cursor = q.getCursor(view.state) as unknown as MatchCursor;
-    while (!cursor.next().done) {
-      const { from, to } = cursor.value;
-      if (current < 0 && from === sel.from && to === sel.to) current = total;
-      total++;
-      if (total >= 1000) break;
-    }
-    setResult({ total, current });
+    if (refreshRafRef.current != null) return;
+    refreshRafRef.current = requestAnimationFrame(() => {
+      refreshRafRef.current = null;
+      if (!view) return;
+      const { search, caseSensitive, wholeWord, regexp } = specRef.current;
+      const q = new SearchQuery({ search, caseSensitive, wholeWord, regexp });
+      if (!q.valid) {
+        setResult({ total: 0, current: -1 });
+        return;
+      }
+      let total = 0;
+      let current = -1;
+      const active = view.state.field(cmSearchField, false)?.activeMatch ?? null;
+      const cursor = q.getCursor(view.state) as unknown as MatchCursor;
+      while (!cursor.next().done) {
+        const { from, to } = cursor.value;
+        if (from >= to) continue;
+        if (current < 0 && active && from === active.from && to === active.to) current = total;
+        total++;
+        if (total >= 1000) break;
+      }
+      setResult({ total, current });
+    });
   }, [view]);
 
   useEffect(() => {
     onSubscribe(refresh);
-    return () => onSubscribe(null);
+    return () => {
+      onSubscribe(null);
+      if (refreshRafRef.current != null) {
+        cancelAnimationFrame(refreshRafRef.current);
+        refreshRafRef.current = null;
+      }
+    };
   }, [onSubscribe, refresh]);
 
   useEffect(() => {
-    // Focus the find input on open.
+    if (view) {
+      const q = view.state.field(cmSearchField, false)?.query;
+      if (q && q.search !== specRef.current.search) {
+        const nextFlags = {
+          caseSensitive: q.caseSensitive,
+          wholeWord: q.wholeWord,
+          regexp: q.regexp,
+        };
+        specRef.current = { search: q.search, ...nextFlags };
+        setQuery(q.search);
+        setFlags(nextFlags);
+      }
+    }
     findRef.current?.focus();
-  }, []);
+    findRef.current?.select();
+    refresh();
+  }, [focusSeq, view, refresh]);
 
   const applyQuery = (search: string, nextFlags: Flags) => {
     if (!view) return;
@@ -86,76 +125,49 @@ export function FloatingSearch({ view, readOnly, onClose, onSubscribe }: Floatin
     // Update the ref synchronously so refresh() below sees the new query
     // (React state won't be committed until the next render).
     specRef.current = { search, ...nextFlags };
-    view.dispatch({
-      effects: setSearchQuery.of(
-        new SearchQuery({
-          search,
-          caseSensitive: nextFlags.caseSensitive,
-          wholeWord: nextFlags.wholeWord,
-          regexp: nextFlags.regexp,
-          replace: replaceText,
-        }),
-      ),
-    });
-    // Select the first match so the counter reads "1 of N" immediately.
-    const q = new SearchQuery({
-      search,
-      caseSensitive: nextFlags.caseSensitive,
-      wholeWord: nextFlags.wholeWord,
-      regexp: nextFlags.regexp,
-    });
-    if (q.valid) {
-      const cursor = q.getCursor(view.state) as unknown as MatchCursor;
-      if (!cursor.next().done) {
-        const { from, to } = cursor.value;
-        view.dispatch({
-          selection: EditorSelection.single(from, to),
-          effects: EditorView.scrollIntoView(from, { y: "center" }),
-        });
-      }
-    }
+    updateCmSearchQuery(
+      view,
+      new SearchQuery({
+        search,
+        caseSensitive: nextFlags.caseSensitive,
+        wholeWord: nextFlags.wholeWord,
+        regexp: nextFlags.regexp,
+        replace: replaceText,
+      }),
+    );
     refresh();
   };
 
   const updateReplace = (text: string) => {
     setReplaceText(text);
     if (!view) return;
-    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ ...specRef.current, replace: text })) });
-  };
-
-  // Explicitly center the current match — belt-and-suspenders on top of the
-  // search extension's scrollToMatch, so navigation always scrolls.
-  const centerCurrentMatch = () => {
-    if (!view) return;
-    view.dispatch({
-      effects: EditorView.scrollIntoView(view.state.selection.main, { y: "center" }),
-    });
+    updateCmSearchQuery(view, new SearchQuery({ ...specRef.current, replace: text }));
   };
 
   const goNext = () => {
     if (!view) return;
-    if (findNext(view)) centerCurrentMatch();
+    navigateCmSearch(view, "next");
     refresh();
     findRef.current?.focus();
   };
 
   const goPrev = () => {
     if (!view) return;
-    if (findPrevious(view)) centerCurrentMatch();
+    navigateCmSearch(view, "prev");
     refresh();
     findRef.current?.focus();
   };
 
   const doReplace = () => {
     if (!view || readOnly) return;
-    replaceNext(view);
+    replaceCurrentCmMatch(view);
     refresh();
     findRef.current?.focus();
   };
 
   const doReplaceAll = () => {
     if (!view || readOnly) return;
-    replaceAll(view);
+    replaceAllCmMatches(view);
     refresh();
   };
 
