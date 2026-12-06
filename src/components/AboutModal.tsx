@@ -24,7 +24,7 @@ export function AboutModal() {
           <DialogTitle>Cargoman</DialogTitle>
           <DialogDescription className="flex flex-col items-center gap-1.5">
             <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              v0.3.1-alpha
+              v0.3.2-alpha
             </span>
             <span className="text-xs leading-relaxed text-muted-foreground">
               A fast, minimalist native macOS API client &amp; CLI built with Rust and Tauri.

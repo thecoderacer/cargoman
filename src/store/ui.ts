@@ -10,6 +10,8 @@ interface UiState {
   saveDraft: RequestDraft | null;
   /** tabId awaiting "save changes?" confirmation before close. */
   confirmCloseTabId: string | null;
+  /** Remaining dirty tabIds queued for confirmation after confirmCloseTabId. */
+  closeQueue: string[];
   /** tabId to close automatically after the Save-As dialog finishes. */
   closeAfterSave: string | null;
   setShortcutsOpen: (open: boolean) => void;
@@ -20,6 +22,7 @@ interface UiState {
   setSaveOpen: (open: boolean) => void;
   requestSaveAs: (draft: RequestDraft) => void;
   setConfirmCloseTabId: (tabId: string | null) => void;
+  setCloseQueue: (tabIds: string[]) => void;
   setCloseAfterSave: (tabId: string | null) => void;
 }
 
@@ -31,6 +34,7 @@ export const useUi = create<UiState>((set) => ({
   saveOpen: false,
   saveDraft: null,
   confirmCloseTabId: null,
+  closeQueue: [],
   closeAfterSave: null,
   setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   toggleShortcuts: () => set((s) => ({ shortcutsOpen: !s.shortcutsOpen })),
@@ -40,5 +44,6 @@ export const useUi = create<UiState>((set) => ({
   setSaveOpen: (open) => set({ saveOpen: open }),
   requestSaveAs: (draft) => set({ saveDraft: draft, saveOpen: true }),
   setConfirmCloseTabId: (tabId) => set({ confirmCloseTabId: tabId }),
+  setCloseQueue: (tabIds) => set({ closeQueue: tabIds }),
   setCloseAfterSave: (tabId) => set({ closeAfterSave: tabId }),
 }));

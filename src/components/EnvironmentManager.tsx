@@ -145,7 +145,7 @@ export function EnvironmentManager({
               <div className="flex h-12 shrink-0 items-center border-b px-4 text-sm font-semibold">
                 Manage Environments
               </div>
-              <ScrollArea className="flex-1">
+              <ScrollArea className="min-h-0 flex-1">
                 <div className="flex flex-col gap-0.5 p-2">
                   {globals.map(renderItem)}
                   {customs.length > 0 && (
@@ -228,7 +228,7 @@ export function EnvironmentManager({
                     <span />
                   </div>
 
-                  <ScrollArea className="flex-1">
+                  <ScrollArea className="min-h-0 flex-1">
                     <div className="flex flex-col gap-1 px-5 pb-2">
                       {vars.map((v) => (
                         <div

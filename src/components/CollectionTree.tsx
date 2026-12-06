@@ -261,7 +261,7 @@ export function CollectionTree({ search }: { search: string }) {
       useData.getState().createFolder(prompt.collectionId, prompt.parentFolderId, value);
     } else if (prompt.kind === "newRequest") {
       useData.getState().createRequest(prompt.collectionId, prompt.folderId, value).then((r) => {
-        if (r) openRequest(r);
+        if (r) openRequest(r, { preview: false });
       });
     }
   };
@@ -485,7 +485,15 @@ export function CollectionTree({ search }: { search: string }) {
           data-drop-id={r.id}
           onPointerDown={(e) => onPointerDown(e, "request", r.id, r.name, r.method)}
           onClick={() => clickIfNotDragging(() => openRequest(r))}
-          onDoubleClick={() => startRename(r.id)}
+          onDoubleClick={() => {
+            const existing = useTabs.getState().tabs.find((t) => t.requestId === r.id);
+            if (existing?.isPreview) {
+              openRequest(r, { preview: false });
+            } else {
+              openRequest(r, { preview: false });
+              startRename(r.id);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === "F2") {
               e.preventDefault();

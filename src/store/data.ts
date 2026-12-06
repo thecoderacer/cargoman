@@ -89,6 +89,7 @@ export const useData = create<DataState>((set, get) => ({
       requests.push(...(await api.listRequests(c.id)));
     }
     set({ collections, folders, requests, environments, history, trash, loaded: true });
+    useTabs.getState().reconcileWithRequests(requests);
   },
 
   refreshCollections: async () => {
@@ -100,6 +101,7 @@ export const useData = create<DataState>((set, get) => ({
       requests.push(...(await api.listRequests(c.id)));
     }
     set({ collections, folders, requests });
+    useTabs.getState().reconcileWithRequests(requests);
   },
 
   refreshEnvironments: async () => {

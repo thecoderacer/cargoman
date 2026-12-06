@@ -10,6 +10,7 @@ import {
 import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
 import { saveDraft } from "@/lib/send-save";
+import { advanceCloseQueue, cancelCloseQueue } from "@/lib/close-tab";
 
 export function UnsavedChangesDialog() {
   const confirmCloseTabId = useUi((s) => s.confirmCloseTabId);
@@ -22,17 +23,21 @@ export function UnsavedChangesDialog() {
 
   const closeWithoutSaving = () => {
     if (confirmCloseTabId) useTabs.getState().closeTab(confirmCloseTabId);
-    setConfirmCloseTabId(null);
+    advanceCloseQueue();
   };
 
-  const cancel = () => setConfirmCloseTabId(null);
+  const cancel = () => cancelCloseQueue();
 
   const save = async () => {
     if (!draft) return;
     if (draft.requestId) {
       const ok = await saveDraft(draft);
-      if (ok && confirmCloseTabId) useTabs.getState().closeTab(confirmCloseTabId);
-      setConfirmCloseTabId(null);
+      if (ok && confirmCloseTabId) {
+        useTabs.getState().closeTab(confirmCloseTabId);
+        advanceCloseQueue();
+      } else if (!ok) {
+        cancelCloseQueue();
+      }
     } else {
       setCloseAfterSave(draft.tabId);
       requestSaveAs(draft);
@@ -41,7 +46,7 @@ export function UnsavedChangesDialog() {
   };
 
   return (
-    <Dialog open={confirmCloseTabId !== null} onOpenChange={(o) => !o && setConfirmCloseTabId(null)}>
+    <Dialog open={confirmCloseTabId !== null} onOpenChange={(o) => !o && cancel()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Unsaved changes</DialogTitle>
