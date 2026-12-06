@@ -30,6 +30,7 @@ import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
 import { useTree } from "@/store/tree";
+import { useSearch } from "@/store/search";
 import { CollectionTree } from "./CollectionTree";
 import { HistoryList } from "./HistoryList";
 import { ImportCurlDialog } from "./ImportCurlDialog";
@@ -150,7 +151,11 @@ export function Sidebar() {
   }, [importFiles]);
 
   return (
-    <aside ref={asideRef} className="relative flex h-full w-full flex-col border-r border-border bg-background">
+    <aside
+      ref={asideRef}
+      className="relative flex h-full w-full flex-col border-r border-border bg-background"
+      onPointerDownCapture={() => useSearch.getState().setActivePane(null)}
+    >
       <div className="flex items-center gap-1 p-2">
         <Button size="sm" className="h-7 flex-1 text-xs" onClick={() => newTab()}>
           <Plus className="mr-1 h-3.5 w-3.5" /> New Request

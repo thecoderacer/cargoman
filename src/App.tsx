@@ -26,6 +26,7 @@ import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
 import { useZoom } from "@/store/zoom";
+import { useSearch } from "@/store/search";
 import { sendDraft, saveDraft } from "@/lib/send-save";
 import { formatJsonc } from "@/lib/jsonc";
 import { requestCloseTab } from "@/lib/close-tab";
@@ -249,12 +250,8 @@ export default function App() {
         const inEditor = !!target && !!target.closest(".cm-editor, .cm-content");
 
         // Let the body/response editor own these: ⌘/ toggles line comments,
-        // ⌘F opens in-pane search, ⌘D selects the next occurrence, ⌘⇧L selects
-        // all occurrences.
-        if (
-          inEditor &&
-          (key === "/" || key === "d" || (key === "f" && !e.shiftKey) || (e.shiftKey && key === "l"))
-        ) {
+        // ⌘D selects the next occurrence, ⌘⇧L selects all occurrences.
+        if (inEditor && (key === "/" || key === "d" || (e.shiftKey && key === "l"))) {
           return;
         }
 
@@ -296,6 +293,9 @@ export default function App() {
           startChord();
         } else if (key === "f") {
           e.preventDefault();
+          // Route ⌘F: request/response floating search when focused in a pane,
+          // sidebar collection search otherwise.
+          if (useSearch.getState().openActiveSearch()) return;
           focusSearchInput();
         } else if (key === "e") {
           e.preventDefault();

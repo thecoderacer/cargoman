@@ -13,8 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { useVariables } from "@/lib/useVariables";
-import { useActiveDraft } from "@/lib/pane-context";
+import { useActiveDraft, usePaneId } from "@/lib/pane-context";
 import { formatJsonc } from "@/lib/jsonc";
+import { useSearch } from "@/store/search";
 import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
 import { JsonEditor, type JsonEditorHandle } from "./JsonEditor";
@@ -25,6 +26,15 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
   const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
   const bodyEditorRef = useRef<JsonEditorHandle>(null);
+  const paneId = usePaneId();
+
+  // Register this pane's body editor as the target of the "request" search.
+  useEffect(() => {
+    if (!paneId) return;
+    useSearch.getState().register("request", paneId, () => bodyEditorRef.current?.openSearch() ?? false);
+    return () => useSearch.getState().register("request", paneId, null);
+  }, [paneId]);
+
   if (!draft) return null;
   const body = draft.body;
 
@@ -134,7 +144,11 @@ export function RequestConfig() {
   if (!draft) return null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
+    <div
+      className="flex h-full w-full flex-col overflow-hidden"
+      onPointerDownCapture={() => useSearch.getState().setActivePane("request")}
+      onFocusCapture={() => useSearch.getState().setActivePane("request")}
+    >
       <Tabs defaultValue="params" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2.5 pr-4">
           <TabsList className="h-8">

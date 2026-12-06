@@ -1,13 +1,15 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import {
   closeSearchPanel,
   highlightSelectionMatches,
   openSearchPanel,
   search,
-  searchKeymap,
+  selectNextOccurrence,
+  selectSelectionMatches,
 } from "@codemirror/search";
 import { jsoncLanguage, jsoncFoldService } from "@/lib/jsonc";
+import { FloatingSearch } from "./FloatingSearch";
 import {
   bracketMatching,
   codeFolding,
@@ -40,7 +42,7 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 export interface JsonEditorHandle {
   foldAll: () => void;
   unfoldAll: () => void;
-  openSearch: () => void;
+  openSearch: () => boolean;
   closeSearch: () => void;
 }
 
@@ -124,15 +126,10 @@ const cmTheme = EditorView.theme({
     backgroundColor: "var(--primary)33",
     outline: "1px solid var(--primary)",
   },
-  ".cm-panel.cm-search": {
-    backgroundColor: "var(--elevated)",
-    borderBottom: "1px solid var(--border)",
-    color: "var(--foreground)",
-  },
-  ".cm-panel.cm-search input, .cm-panel.cm-search button": {
-    backgroundColor: "var(--surface)",
-    color: "var(--foreground)",
-    border: "1px solid var(--border)",
+  // The default search panel is suppressed to a 0-height dummy; hide the
+  // panel container entirely so its sticky bar/border never shows.
+  ".cm-panels": {
+    display: "none",
   },
 });
 
@@ -141,10 +138,15 @@ const foldAllKeymap = keymap.of([
   { key: "Mod-Alt-]", run: unfoldAll },
 ]);
 
-// `searchKeymap` provides: Mod-f (openSearchPanel), Mod-d (selectNextOccurrence),
-// Mod-Shift-l (selectSelectionMatches), Escape/F3/Mod-g inside the search panel.
-// (Cmd+U soft-undo and Escape→single cursor come from historyKeymap/defaultKeymap.)
-const searchAndMultiCursorKeymap = keymap.of(searchKeymap);
+// VS Code / Sublime-style multi-cursor: Cmd+D selects the next occurrence,
+// Cmd+Shift+L selects all occurrences. (Cmd+U soft-undo and Escape→single
+// cursor already come from historyKeymap / defaultKeymap.) Deliberately NOT
+// including `searchKeymap`'s Mod-f here — ⌘F is routed by the app to the
+// floating widget, so the default openSearchPanel never opens.
+const multiCursorKeymap = keymap.of([
+  { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+  { key: "Mod-Shift-l", run: selectSelectionMatches },
+]);
 
 const resolvedVarMark = Decoration.mark({
   attributes: {
@@ -193,6 +195,36 @@ interface JsonEditorProps {
 export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
   function JsonEditor({ value, onChange, editable = false, className, vars }, ref) {
     const cmRef = useRef<ReactCodeMirrorRef>(null);
+    const [searchState, setSearchState] = useState<{ open: boolean; view: EditorView | null }>({
+      open: false,
+      view: null,
+    });
+    const searchOpenRef = useRef(false);
+    const searchUpdateRef = useRef<(() => void) | null>(null);
+
+    const openSearch = useCallback((): boolean => {
+      const v = cmRef.current?.view;
+      if (!v) return false;
+      if (searchOpenRef.current) return true;
+      openSearchPanel(v); // enables match highlighting + pre-fills query with selection
+      searchOpenRef.current = true;
+      setSearchState({ open: true, view: v });
+      return true;
+    }, []);
+
+    const closeSearch = useCallback(() => {
+      const v = cmRef.current?.view;
+      if (v) {
+        closeSearchPanel(v);
+        v.focus();
+      }
+      searchOpenRef.current = false;
+      setSearchState({ open: false, view: null });
+    }, []);
+
+    const handleSearchSubscribe = useCallback((cb: (() => void) | null) => {
+      searchUpdateRef.current = cb;
+    }, []);
 
     useImperativeHandle(
       ref,
@@ -205,16 +237,10 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
           const v = cmRef.current?.view;
           if (v) unfoldAll(v);
         },
-        openSearch: () => {
-          const v = cmRef.current?.view;
-          if (v) openSearchPanel(v);
-        },
-        closeSearch: () => {
-          const v = cmRef.current?.view;
-          if (v) closeSearchPanel(v);
-        },
+        openSearch,
+        closeSearch,
       }),
-      [],
+      [openSearch, closeSearch],
     );
 
     const extensions = useMemo(() => {
@@ -230,11 +256,16 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         highlightActiveLineGutter(),
         drawSelection(),
         EditorState.allowMultipleSelections.of(true),
-        search({ top: true }),
+        // Suppress the default CodeMirror search panel — we render our own
+        // floating widget; this keeps the search state + match highlighter.
+        search({ createPanel: () => ({ dom: document.createElement("div") }) }),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged || update.selectionSet) searchUpdateRef.current?.();
+        }),
         highlightSelectionMatches({ highlightWordAroundCursor: true }),
         cmTheme,
         foldAllKeymap,
-        searchAndMultiCursorKeymap,
+        multiCursorKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...closeBracketsKeymap]),
       ];
       if (editable) {
@@ -247,18 +278,28 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
     }, [editable, vars]);
 
     return (
-      <CodeMirror
-        ref={cmRef}
-        value={value}
-        onChange={onChange}
-        editable={editable}
-        height="100%"
-        basicSetup={false}
-        theme="none"
-        extensions={extensions}
-        className={className}
-        style={{ height: "100%" }}
-      />
+      <div className="relative h-full">
+        <CodeMirror
+          ref={cmRef}
+          value={value}
+          onChange={onChange}
+          editable={editable}
+          height="100%"
+          basicSetup={false}
+          theme="none"
+          extensions={extensions}
+          className={className}
+          style={{ height: "100%" }}
+        />
+        {searchState.open && (
+          <FloatingSearch
+            view={searchState.view}
+            readOnly={!editable}
+            onClose={closeSearch}
+            onSubscribe={handleSearchSubscribe}
+          />
+        )}
+      </div>
     );
   },
 );

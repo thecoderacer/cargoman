@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronsDownUp, ChevronsUpDown, Copy, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
-import { useActiveTabId } from "@/lib/pane-context";
+import { useActiveTabId, usePaneId } from "@/lib/pane-context";
+import { useSearch } from "@/store/search";
 import { formatBytes, formatDuration, statusColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CodeView } from "./CodeView";
@@ -26,6 +27,14 @@ export function ResponseViewer() {
   const sending = useTabs((s) => (activeTabId ? s.sending[activeTabId] : false));
   const [copied, setCopied] = useState(false);
   const prettyEditorRef = useRef<JsonEditorHandle>(null);
+  const paneId = usePaneId();
+
+  // Register this pane's response editor as the target of the "response" search.
+  useEffect(() => {
+    if (!paneId) return;
+    useSearch.getState().register("response", paneId, () => prettyEditorRef.current?.openSearch() ?? false);
+    return () => useSearch.getState().register("response", paneId, null);
+  }, [paneId]);
 
   if (!activeTabId) {
     return (
@@ -63,7 +72,11 @@ export function ResponseViewer() {
 
   if (response.error) {
     return (
-      <div className="flex h-full flex-col">
+      <div
+        className="flex h-full flex-col"
+        onPointerDownCapture={() => useSearch.getState().setActivePane("response")}
+        onFocusCapture={() => useSearch.getState().setActivePane("response")}
+      >
         <div className="flex items-center gap-3 border-b border-border px-3 py-1.5 text-xs">
           <span className="font-semibold text-destructive">Error</span>
           <span className="text-muted-foreground">{formatDuration(response.duration_ms)}</span>
@@ -89,7 +102,11 @@ export function ResponseViewer() {
   const json = isJson(response.body);
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      className="flex h-full flex-col"
+      onPointerDownCapture={() => useSearch.getState().setActivePane("response")}
+      onFocusCapture={() => useSearch.getState().setActivePane("response")}
+    >
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-1.5 text-xs">
         <span className={cn("font-mono font-semibold", statusColor(response.status_code))}>
           {response.status_code ?? ""} {response.status_text}
