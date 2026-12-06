@@ -46,6 +46,15 @@
   --var-unresolved: #e11d48; /* rose-600 */
   --var-unresolved-bg: rgb(244 63 94 / 0.10); /* rose-500/10 */
 
+  /* CodeMirror selection / cursor / search-match */
+  --cm-selection-bg: rgb(59 130 246 / 0.25); /* blue-500/25 */
+  --cm-selection-bg-unfocused: rgb(148 163 184 / 0.22); /* slate-400/22 */
+  --cm-selection-match-bg: rgb(59 130 246 / 0.12); /* blue-500/12 */
+  --cm-selection-match-outline: rgb(59 130 246 / 0.4);
+  --cm-search-match-bg: rgb(250 204 21 / 0.35); /* yellow-400/35 */
+  --cm-search-match-selected-bg: rgb(245 158 11 / 0.55); /* amber-500/55 */
+  --cm-search-match-outline: rgb(245 158 11 / 0.65);
+
   --radius: 0.375rem;
 }
 
@@ -92,6 +101,15 @@
   --var-resolved-bg: rgb(96 165 250 / 0.15); /* blue-400/15 */
   --var-unresolved: #fb7185; /* rose-400 */
   --var-unresolved-bg: rgb(251 113 133 / 0.15); /* rose-400/15 */
+
+  /* CodeMirror selection / cursor / search-match */
+  --cm-selection-bg: rgb(96 165 250 / 0.32); /* blue-400/32 */
+  --cm-selection-bg-unfocused: rgb(148 163 184 / 0.22); /* slate-400/22 */
+  --cm-selection-match-bg: rgb(59 130 246 / 0.12); /* blue-500/12 */
+  --cm-selection-match-outline: rgb(59 130 246 / 0.4);
+  --cm-search-match-bg: rgb(250 204 21 / 0.28); /* yellow-400/28 */
+  --cm-search-match-selected-bg: rgb(245 158 11 / 0.48); /* amber-500/48 */
+  --cm-search-match-outline: rgb(245 158 11 / 0.6);
 }
 
 @theme inline {

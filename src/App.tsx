@@ -27,7 +27,7 @@ import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
 import { useZoom } from "@/store/zoom";
 import { sendDraft, saveDraft } from "@/lib/send-save";
-import { sanitizeJsonc } from "@/lib/jsonc";
+import { formatJsonc } from "@/lib/jsonc";
 import { requestCloseTab } from "@/lib/close-tab";
 import { openExternal } from "@/lib/openExternal";
 
@@ -59,14 +59,14 @@ function prettifyJson() {
   const id = selectActiveTabId(s);
   const draft = id ? (s.tabs.find((t) => t.tabId === id) ?? null) : null;
   if (!draft || draft.body.body_type !== "json") return;
-  try {
-    // JSONC is tolerant of comments/trailing commas, so strip them first.
-    const pretty = JSON.stringify(JSON.parse(sanitizeJsonc(draft.body.raw)), null, 2);
-    useTabs.getState().updateActive({ body: { ...draft.body, raw: pretty } });
-    toast.success("JSON formatted");
-  } catch {
+  // Comment-preserving JSONC formatter (falls back gracefully on invalid input).
+  const pretty = formatJsonc(draft.body.raw);
+  if (pretty == null) {
     toast.error("Invalid JSON — cannot format");
+    return;
   }
+  useTabs.getState().updateActive({ body: { ...draft.body, raw: pretty } });
+  toast.success("JSON formatted");
 }
 
 function toggleTheme() {
@@ -248,9 +248,13 @@ export default function App() {
         const key = e.key.toLowerCase();
         const inEditor = !!target && !!target.closest(".cm-editor, .cm-content");
 
-        // Let the request-body editor own these: ⌘/ toggles line comments,
-        // ⌘D selects the next occurrence, ⌘⇧L selects all occurrences.
-        if (inEditor && (key === "/" || key === "d" || (e.shiftKey && key === "l"))) {
+        // Let the body/response editor own these: ⌘/ toggles line comments,
+        // ⌘F opens in-pane search, ⌘D selects the next occurrence, ⌘⇧L selects
+        // all occurrences.
+        if (
+          inEditor &&
+          (key === "/" || key === "d" || (key === "f" && !e.shiftKey) || (e.shiftKey && key === "l"))
+        ) {
           return;
         }
 

@@ -256,3 +256,202 @@ export function sanitizeJsonc(text: string): string {
 
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Comment-preserving JSONC pretty-printer (VS Code-style). Tokenizes the
+// source (strings kept verbatim, comments kept, whitespace dropped but its
+// newline signal preserved for inline-vs-standalone comments), then re-emits
+// with 2-space indentation. Returns null for unclosed strings/brackets so the
+// caller can fall back to the original text.
+// ---------------------------------------------------------------------------
+
+type JsoncTokenKind =
+  | "str"
+  | "num"
+  | "word"
+  | "{"
+  | "}"
+  | "["
+  | "]"
+  | ":"
+  | ","
+  | "line"
+  | "block";
+
+interface JsoncToken {
+  kind: JsoncTokenKind;
+  text: string;
+  /** Whether the original had at least one newline before this token. */
+  newlineBefore: boolean;
+}
+
+function tokenizeJsonc(text: string): JsoncToken[] | null {
+  const tokens: JsoncToken[] = [];
+  const n = text.length;
+  let i = 0;
+  let newlineBefore = false;
+
+  const push = (kind: JsoncTokenKind, value: string) => {
+    tokens.push({ kind, text: value, newlineBefore });
+    newlineBefore = false;
+  };
+
+  while (i < n) {
+    const ch = text[i];
+
+    if (/\s/.test(ch)) {
+      if (ch === "\n") newlineBefore = true;
+      i++;
+      continue;
+    }
+
+    if (ch === "/" && text[i + 1] === "/") {
+      let j = i + 2;
+      while (j < n && text[j] !== "\n") j++;
+      push("line", text.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (ch === "/" && text[i + 1] === "*") {
+      let j = i + 2;
+      while (j < n && !(text[j] === "*" && text[j + 1] === "/")) j++;
+      if (j >= n) {
+        // Unclosed block comment: emit the remainder as a comment.
+        push("block", text.slice(i));
+        i = n;
+        continue;
+      }
+      j += 2;
+      push("block", text.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === "\\") {
+          j += 2;
+          continue;
+        }
+        if (text[j] === '"') break;
+        j++;
+      }
+      if (j >= n) return null; // unclosed string
+      j++;
+      push("str", text.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (ch === "-" || (ch >= "0" && ch <= "9")) {
+      const m = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(i));
+      if (m && m[0]) {
+        push("num", m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    if (/^true\b/.test(text.slice(i))) {
+      push("word", "true");
+      i += 4;
+      continue;
+    }
+    if (/^false\b/.test(text.slice(i))) {
+      push("word", "false");
+      i += 5;
+      continue;
+    }
+    if (/^null\b/.test(text.slice(i))) {
+      push("word", "null");
+      i += 4;
+      continue;
+    }
+
+    if ("{}[]:,".includes(ch)) {
+      push(ch as JsoncTokenKind, ch);
+      i++;
+      continue;
+    }
+
+    // Unknown/invalid character: skip it without crashing.
+    i++;
+  }
+
+  return tokens;
+}
+
+function bracketsMatch(open: JsoncToken, close: JsoncToken): boolean {
+  return (
+    (open.text === "{" && close.text === "}") ||
+    (open.text === "[" && close.text === "]")
+  );
+}
+
+function prefixOf(prev: JsoncToken | null, t: JsoncToken, depth: number): string {
+  if (!prev) return "";
+  const ind = "  ".repeat(depth);
+
+  // Closing brackets go on their own line, unless closing an empty container.
+  if (t.kind === "}" || t.kind === "]") {
+    return (prev.kind === "{" || prev.kind === "[") && bracketsMatch(prev, t) ? "" : "\n" + ind;
+  }
+
+  // Comments: standalone if the original had a newline before them.
+  if (t.kind === "line" || t.kind === "block") {
+    return t.newlineBefore ? "\n" + ind : " ";
+  }
+
+  switch (prev.kind) {
+    case ":":
+      return " ";
+    case ",":
+      return "\n" + ind;
+    case "{":
+    case "[":
+      return "\n" + ind;
+    case "line":
+      return "\n" + ind;
+    case "block":
+      // A block comment is transparent to the following token's layout: use
+      // whether THAT token originally started a new line.
+      if (t.newlineBefore) return "\n" + ind;
+      return t.kind === "," || t.kind === ":" ? "" : " ";
+    case "}":
+    case "]":
+      return t.kind === "," ? "" : "\n" + ind;
+    default:
+      return "";
+  }
+}
+
+function reindentBlock(text: string, depth: number): string {
+  if (!text.includes("\n")) return text;
+  return text.split("\n").join("\n" + "  ".repeat(depth));
+}
+
+export function formatJsonc(text: string): string | null {
+  const tokens = tokenizeJsonc(text);
+  if (!tokens) return null;
+
+  let depth = 0;
+  let out = "";
+
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    const prev = i > 0 ? tokens[i - 1] : null;
+
+    if (t.kind === "}" || t.kind === "]") depth--;
+    if (depth < 0) return null; // unbalanced close
+
+    out += prefixOf(prev, t, depth);
+    out += t.kind === "block" ? reindentBlock(t.text, depth) : t.text;
+
+    if (t.kind === "{" || t.kind === "[") depth++;
+  }
+
+  if (depth !== 0) return null; // unclosed bracket
+  return out.trimEnd();
+}

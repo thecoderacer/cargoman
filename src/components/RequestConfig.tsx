@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -13,15 +14,17 @@ import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { useVariables } from "@/lib/useVariables";
 import { useActiveDraft } from "@/lib/pane-context";
+import { formatJsonc } from "@/lib/jsonc";
 import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
-import { JsonEditor } from "./JsonEditor";
+import { JsonEditor, type JsonEditorHandle } from "./JsonEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
 import { LayoutToggle } from "./LayoutToggle";
 
 function BodyEditor({ vars }: { vars: Record<string, string> }) {
   const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
+  const bodyEditorRef = useRef<JsonEditorHandle>(null);
   if (!draft) return null;
   const body = draft.body;
 
@@ -45,27 +48,35 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
         <>
           <div className="h-[320px] overflow-hidden rounded-md border border-border">
             <JsonEditor
+              ref={bodyEditorRef}
               value={body.raw}
               onChange={(v) => updateActive({ body: { ...body, raw: v } })}
               editable
               vars={vars}
             />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              try {
-                const pretty = JSON.stringify(JSON.parse(body.raw), null, 2);
-                updateActive({ body: { ...body, raw: pretty } });
-              } catch {
-                /* ignore invalid JSON */
-              }
-            }}
-          >
-            Prettify
-          </Button>
+          <div className="flex items-center gap-1 self-start">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7"
+              onClick={() => {
+                const pretty = formatJsonc(body.raw);
+                if (pretty != null) updateActive({ body: { ...body, raw: pretty } });
+              }}
+            >
+              Prettify
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Find & Replace (⌘ F)"
+              onClick={() => bodyEditorRef.current?.openSearch()}
+            >
+              <Search className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </>
       )}
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronsDownUp, ChevronsUpDown, Copy } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, Copy, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
@@ -99,6 +99,15 @@ export function ResponseViewer() {
         <div className="ml-auto flex items-center gap-1">
           {json && (
             <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                title="Find (⌘ F)"
+                onClick={() => prettyEditorRef.current?.openSearch()}
+              >
+                <Search className="h-3.5 w-3.5" />
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"

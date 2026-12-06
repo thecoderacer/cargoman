@@ -1,6 +1,12 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
-import { selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
+import {
+  closeSearchPanel,
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+} from "@codemirror/search";
 import { jsoncLanguage, jsoncFoldService } from "@/lib/jsonc";
 import {
   bracketMatching,
@@ -34,6 +40,8 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 export interface JsonEditorHandle {
   foldAll: () => void;
   unfoldAll: () => void;
+  openSearch: () => void;
+  closeSearch: () => void;
 }
 
 const jsonHighlight = HighlightStyle.define([
@@ -91,15 +99,40 @@ const cmTheme = EditorView.theme({
     padding: "0 4px",
     fontFamily: '"SF Mono", "JetBrains Mono", Menlo, monospace',
   },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    backgroundColor: "var(--primary)33",
+  ".cm-selectionBackground": {
+    backgroundColor: "var(--cm-selection-bg-unfocused) !important",
   },
-  ".cm-cursor": {
-    borderLeftColor: "var(--foreground)",
+  "&.cm-focused .cm-selectionBackground": {
+    backgroundColor: "var(--cm-selection-bg) !important",
+  },
+  ".cm-selectionMatch": {
+    backgroundColor: "var(--cm-selection-match-bg) !important",
+    outline: "1px solid var(--cm-selection-match-outline) !important",
+  },
+  ".cm-searchMatch": {
+    backgroundColor: "var(--cm-search-match-bg) !important",
+  },
+  ".cm-searchMatch-selected": {
+    backgroundColor: "var(--cm-search-match-selected-bg) !important",
+    outline: "1px solid var(--cm-search-match-outline) !important",
+  },
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeft: "1.5px solid var(--foreground) !important",
+    marginLeft: "-0.75px !important",
   },
   ".cm-matchingBracket": {
     backgroundColor: "var(--primary)33",
     outline: "1px solid var(--primary)",
+  },
+  ".cm-panel.cm-search": {
+    backgroundColor: "var(--elevated)",
+    borderBottom: "1px solid var(--border)",
+    color: "var(--foreground)",
+  },
+  ".cm-panel.cm-search input, .cm-panel.cm-search button": {
+    backgroundColor: "var(--surface)",
+    color: "var(--foreground)",
+    border: "1px solid var(--border)",
   },
 });
 
@@ -108,13 +141,10 @@ const foldAllKeymap = keymap.of([
   { key: "Mod-Alt-]", run: unfoldAll },
 ]);
 
-// VS Code / Sublime-style multi-cursor: Cmd+D selects the next occurrence,
-// Cmd+Shift+L selects all occurrences. (Cmd+U soft-undo and Escape→single
-// cursor already come from historyKeymap / defaultKeymap.)
-const multiCursorKeymap = keymap.of([
-  { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
-  { key: "Mod-Shift-l", run: selectSelectionMatches },
-]);
+// `searchKeymap` provides: Mod-f (openSearchPanel), Mod-d (selectNextOccurrence),
+// Mod-Shift-l (selectSelectionMatches), Escape/F3/Mod-g inside the search panel.
+// (Cmd+U soft-undo and Escape→single cursor come from historyKeymap/defaultKeymap.)
+const searchAndMultiCursorKeymap = keymap.of(searchKeymap);
 
 const resolvedVarMark = Decoration.mark({
   attributes: {
@@ -175,6 +205,14 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
           const v = cmRef.current?.view;
           if (v) unfoldAll(v);
         },
+        openSearch: () => {
+          const v = cmRef.current?.view;
+          if (v) openSearchPanel(v);
+        },
+        closeSearch: () => {
+          const v = cmRef.current?.view;
+          if (v) closeSearchPanel(v);
+        },
       }),
       [],
     );
@@ -192,9 +230,11 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         highlightActiveLineGutter(),
         drawSelection(),
         EditorState.allowMultipleSelections.of(true),
+        search({ top: true }),
+        highlightSelectionMatches({ highlightWordAroundCursor: true }),
         cmTheme,
         foldAllKeymap,
-        multiCursorKeymap,
+        searchAndMultiCursorKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...closeBracketsKeymap]),
       ];
       if (editable) {
