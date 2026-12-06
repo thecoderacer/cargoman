@@ -106,7 +106,7 @@ function EmptyWorkspace() {
         }}
         className="mt-6 font-mono text-[11px] text-muted-foreground/60 hover:text-muted-foreground"
       >
-        In Rust We Trust · v0.3.1-alpha · github.com/thecoderacer
+        In Rust We Trust · v0.3.2-alpha · github.com/thecoderacer
       </a>
     </div>
   );
