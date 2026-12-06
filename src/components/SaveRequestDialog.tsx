@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/tauri";
+import { advanceCloseQueue, cancelCloseQueue } from "@/lib/close-tab";
 import { useData } from "@/store/data";
 import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
@@ -109,18 +110,27 @@ export function SaveRequestDialog({
     });
     useTabs.getState().markSaved(draft.tabId, r);
     await refreshCollections();
-    onOpenChange(false);
-
     // If this save was triggered by "Save" on the unsaved-changes close dialog,
-    // close the tab now that it has a persisted request.
+    // close the tab now that it has a persisted request and advance any batch close queue.
     if (useUi.getState().closeAfterSave === draft.tabId) {
       useUi.getState().setCloseAfterSave(null);
       useTabs.getState().closeTab(draft.tabId);
+      onOpenChange(false);
+      advanceCloseQueue();
+    } else {
+      onOpenChange(false);
     }
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && draft && useUi.getState().closeAfterSave === draft.tabId) {
+      cancelCloseQueue();
+    }
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Save Request</DialogTitle>
@@ -196,7 +206,7 @@ export function SaveRequestDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>
           <Button

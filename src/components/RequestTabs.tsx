@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Columns2, Plus, X } from "lucide-react";
 import { useTabs, countPanes, type Pane, type SplitAction } from "@/store/tabs";
 import { cn } from "@/lib/utils";
-import { requestCloseTab } from "@/lib/close-tab";
+import { requestCloseTab, requestCloseTabs } from "@/lib/close-tab";
 import { MethodBadge } from "./MethodBadge";
 import { KbdShortcut } from "./KbdShortcut";
 import {
@@ -36,6 +36,7 @@ export function RequestTabs({ pane }: { pane: Pane }) {
   const tabs = useTabs((s) => s.tabs);
   const setActive = useTabs((s) => s.setActive);
   const newTab = useTabs((s) => s.newTab);
+  const pinTab = useTabs((s) => s.pinTab);
   const renameTab = useTabs((s) => s.renameTab);
   const splitOpen = useTabs((s) => countPanes(s.root) > 1);
 
@@ -81,14 +82,24 @@ export function RequestTabs({ pane }: { pane: Pane }) {
 
   return (
     <div className="flex h-9 shrink-0 items-end overflow-x-auto border-b border-border bg-background">
-      {drafts.map((t) => {
+      {drafts.map((t, idx) => {
         const active = t.tabId === pane.activeTabId;
+        const canCloseOthers = drafts.length > 1;
+        const canCloseRight = idx < drafts.length - 1;
         return (
           <ContextMenu key={t.tabId}>
             <ContextMenuTrigger asChild>
               <div
                 onClick={() => scheduleClick(() => setActive(t.tabId))}
-                onDoubleClick={() => startRename(t.tabId)}
+                onDoubleClick={() => {
+                  cancelClick();
+                  if (t.isPreview) {
+                    setActive(t.tabId);
+                    pinTab(t.tabId);
+                  } else {
+                    startRename(t.tabId);
+                  }
+                }}
                 className={cn(
                   "group flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-r border-border px-3 text-xs",
                   active ? "border-b-2 border-b-primary bg-surface" : "hover:bg-elevated",
@@ -99,7 +110,7 @@ export function RequestTabs({ pane }: { pane: Pane }) {
                   ref={renameRef(t.tabId)}
                   value={t.name}
                   onCommit={(v) => renameTab(t.tabId, v)}
-                  className={cn("max-w-[150px] truncate", t.dirty && "italic")}
+                  className={cn("max-w-[150px] truncate", t.isPreview && "italic opacity-90")}
                 />
                 {t.dirty && <span className="text-primary">•</span>}
                 <button
@@ -107,13 +118,46 @@ export function RequestTabs({ pane }: { pane: Pane }) {
                     e.stopPropagation();
                     requestCloseTab(t.tabId);
                   }}
+                  onDoubleClick={(e) => e.stopPropagation()}
                   className="ml-1 opacity-0 group-hover:opacity-100"
                 >
                   <X className="h-3 w-3 text-muted-foreground" />
                 </button>
               </div>
             </ContextMenuTrigger>
-            <ContextMenuContent className="w-44">
+            <ContextMenuContent className="min-w-[210px]">
+              {t.isPreview && (
+                <>
+                  <ContextMenuItem onClick={() => pinTab(t.tabId)}>
+                    Keep Open
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                </>
+              )}
+              <ContextMenuItem onClick={() => requestCloseTab(t.tabId)}>
+                <span>Close</span>
+                <KbdShortcut keys={["⌘", "W"]} className="ml-auto" />
+              </ContextMenuItem>
+              <ContextMenuItem
+                disabled={!canCloseOthers}
+                onClick={() =>
+                  requestCloseTabs(
+                    drafts.filter((d) => d.tabId !== t.tabId).map((d) => d.tabId),
+                  )
+                }
+              >
+                Close Others
+              </ContextMenuItem>
+              <ContextMenuItem
+                disabled={!canCloseRight}
+                onClick={() => requestCloseTabs(drafts.slice(idx + 1).map((d) => d.tabId))}
+              >
+                Close to the Right
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => requestCloseTabs(drafts.map((d) => d.tabId))}>
+                Close All
+              </ContextMenuItem>
+              <ContextMenuSeparator />
               {SPLIT_ACTIONS.map((s) => (
                 <ContextMenuItem key={s.action} onClick={() => runSplit(s.action)}>
                   <span>{s.label}</span>
@@ -123,7 +167,13 @@ export function RequestTabs({ pane }: { pane: Pane }) {
               <ContextMenuSeparator />
               <ContextMenuItem
                 className="text-destructive focus:text-destructive"
-                onClick={() => useTabs.getState().closePane(pane.id)}
+                onClick={() => {
+                  if (drafts.length > 0) {
+                    requestCloseTabs(drafts.map((d) => d.tabId));
+                  } else {
+                    useTabs.getState().closePane(pane.id);
+                  }
+                }}
               >
                 Close Pane
               </ContextMenuItem>
