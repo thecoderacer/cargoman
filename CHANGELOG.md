@@ -10,6 +10,10 @@ All notable changes to Cargoman are documented in this file.
 - **Session & draft persistence** — open tabs, split-pane layout/groups, active-tab focus, preview states, and unsaved request drafts automatically persist and restore across app restarts.
 - **Tab context menu with unsaved-changes protection** — right-clicking a tab exposes **Keep Open**, **Close**, **Close Others**, **Close to the Right**, and **Close All**, prompting **Save / Don't Save / Cancel** before closing any dirty tab.
 
+### Fixed
+
+- **Manage Environments list scrolling** — the environment sidebar and variable editor now scroll when they overflow, instead of clipping entries past the visible height.
+
 ## [0.3.1-alpha] - 2026-12-06
 
 ### Added
