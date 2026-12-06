@@ -3,6 +3,7 @@ import { useTabs, type RequestDraft } from "@/store/tabs";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 import { api } from "@/lib/tauri";
+import { sanitizeJsonc } from "@/lib/jsonc";
 import type { HttpRequestInput } from "@/lib/types";
 
 function bodyContent(draft: RequestDraft) {
@@ -19,12 +20,18 @@ export async function sendDraft(draft: RequestDraft) {
   }
   useTabs.getState().setSending(draft.tabId, true);
   try {
+    // JSONC body: strip comments + trailing commas right before sending, so
+    // the editor keeps its comments but the backend receives valid JSON.
+    const body =
+      draft.body.body_type === "json"
+        ? { ...draft.body, raw: sanitizeJsonc(draft.body.raw) }
+        : draft.body;
     const input: HttpRequestInput = {
       method: draft.method,
       url: draft.url,
       headers: draft.headers,
       query_params: draft.queryParams,
-      body: draft.body,
+      body,
       auth: draft.auth,
       environment_id: useData.getState().activeEnvironmentId,
       timeout_ms: 30000,

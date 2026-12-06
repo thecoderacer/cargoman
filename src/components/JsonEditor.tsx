@@ -1,6 +1,13 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
+import {
+  highlightSelectionMatches,
+  selectNextOccurrence,
+  selectSelectionMatches,
+} from "@codemirror/search";
+import { closeCmSearch, cmSearch, openCmSearch } from "@/lib/cmSearch";
+import { jsoncLanguage, jsoncFoldService } from "@/lib/jsonc";
+import { FloatingSearch } from "./FloatingSearch";
 import {
   bracketMatching,
   codeFolding,
@@ -33,6 +40,8 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 export interface JsonEditorHandle {
   foldAll: () => void;
   unfoldAll: () => void;
+  openSearch: () => boolean;
+  closeSearch: () => void;
 }
 
 const jsonHighlight = HighlightStyle.define([
@@ -45,6 +54,7 @@ const jsonHighlight = HighlightStyle.define([
   { tag: tags.punctuation, color: "var(--foreground)" },
   { tag: tags.separator, color: "var(--muted-foreground)" },
   { tag: tags.invalid, color: "var(--destructive)" },
+  { tag: tags.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
 ]);
 
 const cmTheme = EditorView.theme({
@@ -71,7 +81,7 @@ const cmTheme = EditorView.theme({
     paddingRight: "10px",
   },
   ".cm-activeLine": {
-    backgroundColor: "var(--elevated)",
+    backgroundColor: "var(--cm-active-line-bg)",
   },
   ".cm-activeLineGutter": {
     backgroundColor: "transparent",
@@ -89,11 +99,34 @@ const cmTheme = EditorView.theme({
     padding: "0 4px",
     fontFamily: '"SF Mono", "JetBrains Mono", Menlo, monospace',
   },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    backgroundColor: "var(--primary)33",
+  ".cm-selectionBackground": {
+    backgroundColor: "var(--cm-selection-bg-unfocused) !important",
   },
-  ".cm-cursor": {
-    borderLeftColor: "var(--foreground)",
+  "&.cm-focused .cm-selectionBackground": {
+    backgroundColor: "var(--cm-selection-bg) !important",
+  },
+  ".cm-selectionMatch": {
+    backgroundColor: "var(--cm-selection-match-bg) !important",
+    outline: "1px solid var(--cm-selection-match-outline) !important",
+  },
+  // The blue "matching word" highlight must not cover the amber search
+  // highlight when both target the same match (our !important would otherwise
+  // beat CodeMirror's built-in `.cm-searchMatch .cm-selectionMatch` rule).
+  ".cm-searchMatch .cm-selectionMatch": {
+    backgroundColor: "transparent !important",
+    outline: "none !important",
+  },
+  ".cm-searchMatch": {
+    backgroundColor: "var(--cm-search-match-bg) !important",
+  },
+  ".cm-searchMatch-selected": {
+    backgroundColor: "var(--cm-search-match-selected-bg) !important",
+    outline: "1.5px solid var(--cm-search-match-outline) !important",
+    borderRadius: "2px",
+  },
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeft: "1.5px solid var(--foreground) !important",
+    marginLeft: "-0.75px !important",
   },
   ".cm-matchingBracket": {
     backgroundColor: "var(--primary)33",
@@ -104,6 +137,16 @@ const cmTheme = EditorView.theme({
 const foldAllKeymap = keymap.of([
   { key: "Mod-Alt-[", run: foldAll },
   { key: "Mod-Alt-]", run: unfoldAll },
+]);
+
+// VS Code / Sublime-style multi-cursor: Cmd+D selects the next occurrence,
+// Cmd+Shift+L selects all occurrences. (Cmd+U soft-undo and Escape→single
+// cursor already come from historyKeymap / defaultKeymap.) Deliberately NOT
+// including `searchKeymap`'s Mod-f here — ⌘F is routed by the app to the
+// floating widget, so the default openSearchPanel never opens.
+const multiCursorKeymap = keymap.of([
+  { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+  { key: "Mod-Shift-l", run: selectSelectionMatches },
 ]);
 
 const resolvedVarMark = Decoration.mark({
@@ -153,6 +196,37 @@ interface JsonEditorProps {
 export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
   function JsonEditor({ value, onChange, editable = false, className, vars }, ref) {
     const cmRef = useRef<ReactCodeMirrorRef>(null);
+    const [searchState, setSearchState] = useState<{
+      open: boolean;
+      view: EditorView | null;
+      focusSeq: number;
+    }>({
+      open: false,
+      view: null,
+      focusSeq: 0,
+    });
+    const searchUpdateRef = useRef<(() => void) | null>(null);
+
+    const openSearch = useCallback((): boolean => {
+      const v = cmRef.current?.view;
+      if (!v) return false;
+      openCmSearch(v);
+      setSearchState((prev) => ({ open: true, view: v, focusSeq: prev.focusSeq + 1 }));
+      return true;
+    }, []);
+
+    const closeSearch = useCallback(() => {
+      const v = cmRef.current?.view;
+      if (v) {
+        closeCmSearch(v);
+        v.focus();
+      }
+      setSearchState((prev) => ({ open: false, view: null, focusSeq: prev.focusSeq }));
+    }, []);
+
+    const handleSearchSubscribe = useCallback((cb: (() => void) | null) => {
+      searchUpdateRef.current = cb;
+    }, []);
 
     useImperativeHandle(
       ref,
@@ -165,8 +239,10 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
           const v = cmRef.current?.view;
           if (v) unfoldAll(v);
         },
+        openSearch,
+        closeSearch,
       }),
-      [],
+      [openSearch, closeSearch],
     );
 
     const extensions = useMemo(() => {
@@ -174,14 +250,30 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         lineNumbers(),
         codeFolding(),
         foldGutter({ openText: "▾", closedText: "▸" }),
-        json(),
+        jsoncLanguage,
+        jsoncFoldService,
         syntaxHighlighting(jsonHighlight),
         bracketMatching(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
         drawSelection(),
+        EditorState.allowMultipleSelections.of(true),
+        // Custom decoration-only search: highlights matches + active match without
+        // mutating `view.state.selection` or mounting `.cm-panels`.
+        cmSearch(),
+        // Recompute the counter when the document changes. Deliberately NOT on
+        // selectionSet: firing a full-document scan on every mouse-drag selection
+        // change stalls the editor and makes drag-selection jump/expand.
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) searchUpdateRef.current?.();
+        }),
+        highlightSelectionMatches({ highlightWordAroundCursor: true }),
         cmTheme,
         foldAllKeymap,
+        // ⌘F opens this editor's floating search (fires when the editor has
+        // focus, so it works regardless of the app-level pane tracking).
+        keymap.of([{ key: "Mod-f", run: () => openSearch(), preventDefault: true }]),
+        multiCursorKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...closeBracketsKeymap]),
       ];
       if (editable) {
@@ -191,21 +283,37 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
       }
       if (vars) ext.push(variableHighlightExtension(vars));
       return ext;
-    }, [editable, vars]);
+    }, [editable, vars, openSearch]);
 
     return (
-      <CodeMirror
-        ref={cmRef}
-        value={value}
-        onChange={onChange}
-        editable={editable}
-        height="100%"
-        basicSetup={false}
-        theme="none"
-        extensions={extensions}
-        className={className}
-        style={{ height: "100%" }}
-      />
+      <div className="relative h-full">
+        <CodeMirror
+          ref={cmRef}
+          value={value}
+          onChange={onChange}
+          // Keep `editable` true even for read-only editors: the read-only
+          // behavior comes from `EditorState.readOnly.of(true)` below, which
+          // leaves `.cm-content` `contenteditable=true` (focusable + keyboard
+          // shortcuts work). Passing `editable={false}` would set
+          // `contenteditable=false`, which WKWebView won't reliably focus.
+          editable
+          height="100%"
+          basicSetup={false}
+          theme="none"
+          extensions={extensions}
+          className={className}
+          style={{ height: "100%" }}
+        />
+        {searchState.open && (
+          <FloatingSearch
+            view={searchState.view}
+            readOnly={!editable}
+            focusSeq={searchState.focusSeq}
+            onClose={closeSearch}
+            onSubscribe={handleSearchSubscribe}
+          />
+        )}
+      </div>
     );
   },
 );

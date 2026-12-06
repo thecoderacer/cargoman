@@ -26,7 +26,9 @@ import type { ThemePreference } from "@/store/theme";
 import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
 import { useZoom } from "@/store/zoom";
+import { useSearch } from "@/store/search";
 import { sendDraft, saveDraft } from "@/lib/send-save";
+import { formatJsonc } from "@/lib/jsonc";
 import { requestCloseTab } from "@/lib/close-tab";
 import { openExternal } from "@/lib/openExternal";
 
@@ -58,13 +60,14 @@ function prettifyJson() {
   const id = selectActiveTabId(s);
   const draft = id ? (s.tabs.find((t) => t.tabId === id) ?? null) : null;
   if (!draft || draft.body.body_type !== "json") return;
-  try {
-    const pretty = JSON.stringify(JSON.parse(draft.body.raw), null, 2);
-    useTabs.getState().updateActive({ body: { ...draft.body, raw: pretty } });
-    toast.success("JSON formatted");
-  } catch {
+  // Comment-preserving JSONC formatter (falls back gracefully on invalid input).
+  const pretty = formatJsonc(draft.body.raw);
+  if (pretty == null) {
     toast.error("Invalid JSON — cannot format");
+    return;
   }
+  useTabs.getState().updateActive({ body: { ...draft.body, raw: pretty } });
+  toast.success("JSON formatted");
 }
 
 function toggleTheme() {
@@ -103,7 +106,7 @@ function EmptyWorkspace() {
         }}
         className="mt-6 font-mono text-[11px] text-muted-foreground/60 hover:text-muted-foreground"
       >
-        In Rust We Trust · v0.3.0-alpha · github.com/thecoderacer
+        In Rust We Trust · v0.3.1-alpha · github.com/thecoderacer
       </a>
     </div>
   );
@@ -244,6 +247,18 @@ export default function App() {
         }
 
         const key = e.key.toLowerCase();
+        const inEditor = !!target && !!target.closest(".cm-editor, .cm-content");
+
+        // Let the body/response editor own these: ⌘/ toggles line comments,
+        // ⌘F opens in-pane search, ⌘D selects the next occurrence, ⌘⇧L selects
+        // all occurrences.
+        if (
+          inEditor &&
+          (key === "/" || key === "d" || (key === "f" && !e.shiftKey) || (e.shiftKey && key === "l"))
+        ) {
+          return;
+        }
+
         if (e.shiftKey) {
           if (key === "e") {
             e.preventDefault();
@@ -282,6 +297,9 @@ export default function App() {
           startChord();
         } else if (key === "f") {
           e.preventDefault();
+          // Route ⌘F: request/response floating search when focused in a pane,
+          // sidebar collection search otherwise.
+          if (useSearch.getState().openActiveSearch()) return;
           focusSearchInput();
         } else if (key === "e") {
           e.preventDefault();

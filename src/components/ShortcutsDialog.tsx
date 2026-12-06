@@ -54,6 +54,18 @@ const SHORTCUTS: ShortcutDef[] = [
   },
   { action: "Format / Prettify JSON Body", category: "Editing & View", chords: [["⌘", "⇧", "F"]] },
   {
+    action: "Toggle Line Comment",
+    category: "Editing & View",
+    chords: [["⌘", "/"]],
+    note: "in body editor",
+  },
+  {
+    action: "Select Next Occurrence",
+    category: "Editing & View",
+    chords: [["⌘", "D"]],
+    note: "in body editor",
+  },
+  {
     action: "Toggle Light / Dark / System Theme",
     category: "Editing & View",
     chords: [["⌘", "⇧", "L"]],
@@ -153,7 +165,7 @@ export function ShortcutsDialog() {
               In Rust We Trust
             </span>
             <span className="whitespace-nowrap rounded bg-muted px-2 py-0.5 font-mono text-[11px]">
-              v0.3.0-alpha
+              v0.3.1-alpha
             </span>
             <span aria-hidden>·</span>
             <a

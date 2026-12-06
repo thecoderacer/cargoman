@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -12,61 +13,84 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabs } from "@/store/tabs";
 import { api } from "@/lib/tauri";
 import { useVariables } from "@/lib/useVariables";
-import { useActiveDraft } from "@/lib/pane-context";
+import { useActiveDraft, usePaneId } from "@/lib/pane-context";
+import { formatJsonc } from "@/lib/jsonc";
+import { useSearch } from "@/store/search";
 import type { AuthConfig, BodyType } from "@/lib/types";
 import { AuthEditor } from "./AuthEditor";
-import { JsonEditor } from "./JsonEditor";
+import { JsonEditor, type JsonEditorHandle } from "./JsonEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
 import { LayoutToggle } from "./LayoutToggle";
 
 function BodyEditor({ vars }: { vars: Record<string, string> }) {
   const draft = useActiveDraft();
   const updateActive = useTabs((s) => s.updateActive);
+  const bodyEditorRef = useRef<JsonEditorHandle>(null);
+  const paneId = usePaneId();
+
+  // Register this pane's body editor as the target of the "request" search.
+  useEffect(() => {
+    if (!paneId) return;
+    useSearch.getState().register("request", paneId, () => bodyEditorRef.current?.openSearch() ?? false);
+    return () => useSearch.getState().register("request", paneId, null);
+  }, [paneId]);
+
   if (!draft) return null;
   const body = draft.body;
 
   return (
-    <div className="flex flex-col gap-2">
-      <Select
-        value={body.body_type}
-        onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
-      >
-        <SelectTrigger className="h-8 w-48 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">None</SelectItem>
-          <SelectItem value="json">JSON</SelectItem>
-          <SelectItem value="form">Form URL-Encoded</SelectItem>
-        </SelectContent>
-      </Select>
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex shrink-0 items-center gap-2">
+        <Select
+          value={body.body_type}
+          onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
+        >
+          <SelectTrigger className="h-8 w-48 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            <SelectItem value="json">JSON</SelectItem>
+            <SelectItem value="form">Form URL-Encoded</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {body.body_type === "json" && (
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              onClick={() => {
+                const pretty = formatJsonc(body.raw);
+                if (pretty != null) updateActive({ body: { ...body, raw: pretty } });
+              }}
+            >
+              Prettify
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              title="Find & Replace (⌘ F)"
+              onClick={() => bodyEditorRef.current?.openSearch()}
+            >
+              <Search className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
 
       {body.body_type === "json" && (
-        <>
-          <div className="h-[320px] overflow-hidden rounded-md border border-border">
-            <JsonEditor
-              value={body.raw}
-              onChange={(v) => updateActive({ body: { ...body, raw: v } })}
-              editable
-              vars={vars}
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              try {
-                const pretty = JSON.stringify(JSON.parse(body.raw), null, 2);
-                updateActive({ body: { ...body, raw: pretty } });
-              } catch {
-                /* ignore invalid JSON */
-              }
-            }}
-          >
-            Prettify
-          </Button>
-        </>
+        <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
+          <JsonEditor
+            ref={bodyEditorRef}
+            value={body.raw}
+            onChange={(v) => updateActive({ body: { ...body, raw: v } })}
+            editable
+            vars={vars}
+          />
+        </div>
       )}
 
       {body.body_type === "form" && (
@@ -123,7 +147,11 @@ export function RequestConfig() {
   if (!draft) return null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
+    <div
+      className="flex h-full w-full flex-col overflow-hidden"
+      onPointerDownCapture={() => useSearch.getState().setActivePane("request")}
+      onFocusCapture={() => useSearch.getState().setActivePane("request")}
+    >
       <Tabs defaultValue="params" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2.5 pr-4">
           <TabsList className="h-8">
