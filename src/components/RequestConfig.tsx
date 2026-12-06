@@ -39,8 +39,8 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
   const body = draft.body;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <Select
           value={body.body_type}
           onValueChange={(v) => updateActive({ body: { ...body, body_type: v as BodyType } })}
@@ -82,7 +82,7 @@ function BodyEditor({ vars }: { vars: Record<string, string> }) {
       </div>
 
       {body.body_type === "json" && (
-        <div className="h-[320px] overflow-hidden rounded-md border border-border">
+        <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
           <JsonEditor
             ref={bodyEditorRef}
             value={body.raw}
