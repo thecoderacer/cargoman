@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
+import { selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
+import { jsoncLanguage, jsoncFoldService } from "@/lib/jsonc";
 import {
   bracketMatching,
   codeFolding,
@@ -45,6 +46,7 @@ const jsonHighlight = HighlightStyle.define([
   { tag: tags.punctuation, color: "var(--foreground)" },
   { tag: tags.separator, color: "var(--muted-foreground)" },
   { tag: tags.invalid, color: "var(--destructive)" },
+  { tag: tags.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
 ]);
 
 const cmTheme = EditorView.theme({
@@ -104,6 +106,14 @@ const cmTheme = EditorView.theme({
 const foldAllKeymap = keymap.of([
   { key: "Mod-Alt-[", run: foldAll },
   { key: "Mod-Alt-]", run: unfoldAll },
+]);
+
+// VS Code / Sublime-style multi-cursor: Cmd+D selects the next occurrence,
+// Cmd+Shift+L selects all occurrences. (Cmd+U soft-undo and Escape→single
+// cursor already come from historyKeymap / defaultKeymap.)
+const multiCursorKeymap = keymap.of([
+  { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+  { key: "Mod-Shift-l", run: selectSelectionMatches },
 ]);
 
 const resolvedVarMark = Decoration.mark({
@@ -174,14 +184,17 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
         lineNumbers(),
         codeFolding(),
         foldGutter({ openText: "▾", closedText: "▸" }),
-        json(),
+        jsoncLanguage,
+        jsoncFoldService,
         syntaxHighlighting(jsonHighlight),
         bracketMatching(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
         drawSelection(),
+        EditorState.allowMultipleSelections.of(true),
         cmTheme,
         foldAllKeymap,
+        multiCursorKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...closeBracketsKeymap]),
       ];
       if (editable) {

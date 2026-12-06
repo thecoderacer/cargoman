@@ -27,6 +27,7 @@ import { useUi } from "@/store/ui";
 import { useUpdater } from "@/store/updater";
 import { useZoom } from "@/store/zoom";
 import { sendDraft, saveDraft } from "@/lib/send-save";
+import { sanitizeJsonc } from "@/lib/jsonc";
 import { requestCloseTab } from "@/lib/close-tab";
 import { openExternal } from "@/lib/openExternal";
 
@@ -59,7 +60,8 @@ function prettifyJson() {
   const draft = id ? (s.tabs.find((t) => t.tabId === id) ?? null) : null;
   if (!draft || draft.body.body_type !== "json") return;
   try {
-    const pretty = JSON.stringify(JSON.parse(draft.body.raw), null, 2);
+    // JSONC is tolerant of comments/trailing commas, so strip them first.
+    const pretty = JSON.stringify(JSON.parse(sanitizeJsonc(draft.body.raw)), null, 2);
     useTabs.getState().updateActive({ body: { ...draft.body, raw: pretty } });
     toast.success("JSON formatted");
   } catch {
@@ -244,6 +246,14 @@ export default function App() {
         }
 
         const key = e.key.toLowerCase();
+        const inEditor = !!target && !!target.closest(".cm-editor, .cm-content");
+
+        // Let the request-body editor own these: ⌘/ toggles line comments,
+        // ⌘D selects the next occurrence, ⌘⇧L selects all occurrences.
+        if (inEditor && (key === "/" || key === "d" || (e.shiftKey && key === "l"))) {
+          return;
+        }
+
         if (e.shiftKey) {
           if (key === "e") {
             e.preventDefault();

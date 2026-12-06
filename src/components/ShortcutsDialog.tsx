@@ -54,6 +54,18 @@ const SHORTCUTS: ShortcutDef[] = [
   },
   { action: "Format / Prettify JSON Body", category: "Editing & View", chords: [["⌘", "⇧", "F"]] },
   {
+    action: "Toggle Line Comment",
+    category: "Editing & View",
+    chords: [["⌘", "/"]],
+    note: "in body editor",
+  },
+  {
+    action: "Select Next Occurrence",
+    category: "Editing & View",
+    chords: [["⌘", "D"]],
+    note: "in body editor",
+  },
+  {
     action: "Toggle Light / Dark / System Theme",
     category: "Editing & View",
     chords: [["⌘", "⇧", "L"]],
