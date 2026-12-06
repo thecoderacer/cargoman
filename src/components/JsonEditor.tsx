@@ -286,7 +286,12 @@ export const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
           ref={cmRef}
           value={value}
           onChange={onChange}
-          editable={editable}
+          // Keep `editable` true even for read-only editors: the read-only
+          // behavior comes from `EditorState.readOnly.of(true)` below, which
+          // leaves `.cm-content` `contenteditable=true` (focusable + keyboard
+          // shortcuts work). Passing `editable={false}` would set
+          // `contenteditable=false`, which WKWebView won't reliably focus.
+          editable
           height="100%"
           basicSetup={false}
           theme="none"
