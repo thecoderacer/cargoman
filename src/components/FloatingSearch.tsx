@@ -123,16 +123,25 @@ export function FloatingSearch({ view, readOnly, onClose, onSubscribe }: Floatin
     view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ ...specRef.current, replace: text })) });
   };
 
+  // Explicitly center the current match — belt-and-suspenders on top of the
+  // search extension's scrollToMatch, so navigation always scrolls.
+  const centerCurrentMatch = () => {
+    if (!view) return;
+    view.dispatch({
+      effects: EditorView.scrollIntoView(view.state.selection.main, { y: "center" }),
+    });
+  };
+
   const goNext = () => {
     if (!view) return;
-    findNext(view);
+    if (findNext(view)) centerCurrentMatch();
     refresh();
     findRef.current?.focus();
   };
 
   const goPrev = () => {
     if (!view) return;
-    findPrevious(view);
+    if (findPrevious(view)) centerCurrentMatch();
     refresh();
     findRef.current?.focus();
   };
